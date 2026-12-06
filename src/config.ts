@@ -85,7 +85,7 @@ export const COMPACT_TAIL_TOKENS = 4_000;
  * `sendEvent` that never wakes the instance, and before core 0.17 the wait it
  * should have ended ran to a 365-day ceiling — so one lost event cost the task,
  * which is how a task went silent for good on 23 October. The cost is now a
- * delay of at most `maxMs`. The numbers match `dynamicagents/starter`'s, taken
+ * delay of at most `maxMs`. The numbers match `Looping-AI/coding-agents`'s, taken
  * in the same train: long enough that a healthy task does not pay for pulls it
  * does not need, short enough that nobody waits out a working day on one.
  */

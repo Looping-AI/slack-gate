@@ -43,7 +43,7 @@ maintenance Workflows.
 
 Two agents ship in this repo, built on [`@dynamicagents/core`](https://github.com/dynamicagents/core)
 and its Think-based runtime — the same foundation a remote agent from
-`dynamicagents/starter` stands on. Each is a core **tenant**: a task host that owns its
+`Looping-AI/coding-agents` stands on. Each is a core **tenant**: a task host that owns its
 A2A tasks, a task workflow that runs each one, and a step agent the turn runs on
 (`src/agents/<tenant>/`). What is the gatekeeper's own is the soul, the memory block
 and the tools; the turn, `ask_user`, cancellation, retries, compaction and delivery are

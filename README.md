@@ -1,8 +1,8 @@
-# slack-gatekeeper
+# slack-gate
 
-> A Cloudflare Workers template for building Slack-anchored multi-agent systems — receive Slack messages, route them to the right AI agent, and loop responses back.
+> Looping AI's Slack gate, running at `slack.loopingai.org`: it receives Slack messages, routes them to the right AI agent over A2A, and loops the replies back.
 
-A production-ready starting point for teams who want to expose AI agents through Slack without managing infrastructure. Built on [Cloudflare Workers](https://developers.cloudflare.com/workers/) and the [Agents SDK](https://developers.cloudflare.com/agents/), with persistent state via Durable Objects and models reached through [AI Gateway](https://developers.cloudflare.com/ai-gateway/) over the Worker's `AI` binding (no provider API key in the Worker).
+This is Looping AI's own deployment, not a template. To build gates, leaders and agents of your own on the same framework, start at `npm create dynamicagents`. It is built on [Cloudflare Workers](https://developers.cloudflare.com/workers/) and the [Agents SDK](https://developers.cloudflare.com/agents/), with persistent state via Durable Objects and models reached through [AI Gateway](https://developers.cloudflare.com/ai-gateway/) over the Worker's `AI` binding (no provider API key in the Worker). The Worker is still named `slack-gatekeeper`.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for a full breakdown of the agent design, routing rules, and the planned A2A communication layer.
 
@@ -28,9 +28,12 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for a full breakdown of the agent design,
 > Gateway** can stay on: calls through the `AI` binding are pre-authenticated within the
 > account and need no gateway token.
 
-### 1. Use this template
+### 1. Clone the repository
 
-Click **Use this template** at the top of this repo on GitHub, then clone your new repo locally.
+```bash
+git clone https://github.com/Looping-AI/slack-gate.git
+cd slack-gate
+```
 
 ### 2. Install dependencies
 
@@ -190,9 +193,9 @@ ARCHITECTURE.md   # Agent design, routing, and future A2A layer
 
 ## Building an agent for this gatekeeper
 
-Use **[dynamicagents/starter](https://github.com/dynamicagents/starter)** — a working, deployable agent on Cloudflare Workers.
+Scaffold one with **`npm create dynamicagents`**. Looping AI's own agents are in [Looping-AI/coding-agents](https://github.com/Looping-AI/coding-agents).
 
-It ships the whole zero-trust A2A edge (gatekeeper-JWT verification, AgentCard signing, JSON-RPC routing, the push-notification callback) via [`@dynamicagents/core`](https://github.com/dynamicagents/core), so what you write is your agent's identity, its capabilities, and its config. `npm run agent:new <tenant>` scaffolds one.
+Either way, the agent gets the whole zero-trust A2A edge (gatekeeper-JWT verification, AgentCard signing, JSON-RPC routing, the push-notification callback) from [`@dynamicagents/core`](https://github.com/dynamicagents/core), so what you write is its identity, its capabilities and its config.
 
 Register it with this gatekeeper using its **endpoint** and its **tenant id** — several agents share one endpoint and are told apart by the tenant claim in the token this gatekeeper mints. See [`test/auth/wire-contract.spec.ts`](test/auth/wire-contract.spec.ts) for the exact contract the two sides share.
 
@@ -215,20 +218,17 @@ There is no in-place migration path. The only safe approach is:
 
 ---
 
-## Contributing
+## Working on it
 
-PRs are welcome. To contribute:
+Changes land on `main` through pull requests:
 
-1. Fork this repo (or use it as a template: **Settings → Template repository**)
-2. Create a branch: `git checkout -b my-feature`
-3. Make your changes and run `npm run check` to verify
-4. Open a pull request
+1. Create a branch and make the change.
+2. Run `npm run check`, which is what the pre-commit hook and CI run.
+3. Open the pull request ready for review. The `pull-requests` skill in `.agents/skills/`
+   covers its one Copilot review and how to answer it.
 
----
-
-## Feedback
-
-Found a bug, have a question, or want to suggest a feature? [Open an issue](https://github.com/dynamicagents/slack-gatekeeper/issues) — all feedback is welcome.
+Report a vulnerability as [SECURITY.md](SECURITY.md) describes. Anything else is an
+[issue](https://github.com/Looping-AI/slack-gate/issues).
 
 ---
 

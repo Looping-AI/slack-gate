@@ -1,3 +1,41 @@
+# AGENTS.md — working in `slack-gate`
+
+Looping AI's Slack gate: the Slack-anchored gatekeeper that `slack.loopingai.org`
+runs from `main`. Its Worker is still named `slack-gatekeeper`. It is not a template,
+and it is built on the Dynamic Agents framework, which is developed in
+[`dev-gates`](https://github.com/dynamicagents/dev-gates) and
+[`dev-agents`](https://github.com/dynamicagents/dev-agents), not here.
+
+## What it stands on
+
+It hosts its built-in agents — admin and onboarding — on `@dynamicagents/core`, as
+core tenants in its own Worker. It still **calls them through core's A2A edge
+exactly as it calls a remote agent**: the same gatekeeper token, the same push
+callback to `/a2a/notifications`, only handed over in-process. So
+`@dynamicagents/g2a-protocol` stays the one coupling on the wire, built-in or remote.
+
+Hosting core ties this repository to core's release train. Its `agents` and
+`@cloudflare/think` versions are bounded by core's peer ranges, so a dependency
+round here follows core's rather than running ahead of it, and it depends on core
+from the registry: a git ref is only ever temporary. A change it needs from core or
+g2a-protocol is made there and released first.
+
+The card and endpoint checks stay here; the verification chain stays in core. They
+are not the same check and must not be made to look like one.
+
+## The `git+ssh://` line in `package-lock.json`
+
+`slackify-markdown` is a GitHub dependency, and npm records its lockfile line as
+`git+ssh://` because that is the spelling it derives for a hosted repository. It
+then downloads the codeload HTTPS tarball rather than cloning, precisely because the
+two match. Spell it `git+https://` and they stop matching, and npm falls back to a
+real clone. Leave the line as npm writes it.
+
+## Verifying
+
+Verify with `npm run check`, not `npm test`: Vitest transpiles specs without
+typechecking them, so a type error passes a green suite.
+
 # Cloudflare Workers
 
 STOP. Your knowledge of Cloudflare Workers APIs and limits may be outdated. Always retrieve current documentation before any Workers, KV, R2, D1, Durable Objects, Queues, Vectorize, AI, or Agents SDK task.
@@ -108,6 +146,6 @@ second review happens only when a person requests one by hand.
 
 So **never wait for a second review**: once Copilot's review has landed, answer
 it and hand over, because polling for another waits on something that will not
-come. Never request one either, since every review is billed. The workspace's
-AGENTS.md, under "Pull requests", has how to tell a review has landed and how to
-answer it.
+come. Never request one either, since every review is billed. The
+`pull-requests` skill, in `.agents/skills/pull-requests/`, has how to tell a review
+has landed and how to answer it.
