@@ -32,6 +32,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for a full breakdown of the agent design,
 
 ```bash
 git clone https://github.com/Looping-AI/slack-gate.git
+cd slack-gate
 ```
 
 ### 2. Install dependencies
