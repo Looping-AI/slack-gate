@@ -1,8 +1,13 @@
 {
-  "name": "slack-gatekeeper",
+  "name": "slack-gate",
   "version": "1.0.0",
   "private": true,
-  "description": "Slack Agent Template: Cloudflare hosted, Slack-anchored multi-agent gatekeeper with A2A routing",
+  "description": "Looping AI's Slack gate, running at slack.loopingai.org: a Cloudflare-hosted, Slack-anchored multi-agent gatekeeper with A2A routing.",
+  "homepage": "https://github.com/Looping-AI/slack-gate#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Looping-AI/slack-gate.git"
+  },
   "keywords": [
     "agents",
     "ai",
