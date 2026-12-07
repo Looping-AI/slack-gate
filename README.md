@@ -2,7 +2,7 @@
 
 > Looping AI's Slack gate, running at `slack.loopingai.org`: it receives Slack messages, routes them to the right AI agent over A2A, and loops the replies back.
 
-This is Looping AI's own deployment, not a template. To build gates, leaders and agents of your own on the same framework, start at `npm create dynamicagents`. It is built on [Cloudflare Workers](https://developers.cloudflare.com/workers/) and the [Agents SDK](https://developers.cloudflare.com/agents/), with persistent state via Durable Objects and models reached through [AI Gateway](https://developers.cloudflare.com/ai-gateway/) over the Worker's `AI` binding (no provider API key in the Worker). The Worker is still named `slack-gatekeeper`.
+This is Looping AI's own deployment, not a template. To build gates, leaders and agents of your own on the same framework, start at `npm create dynamicagents`. It is built on [Cloudflare Workers](https://developers.cloudflare.com/workers/) and the [Agents SDK](https://developers.cloudflare.com/agents/), with persistent state via Durable Objects and models reached through [AI Gateway](https://developers.cloudflare.com/ai-gateway/) over the Worker's `AI` binding (no provider API key in the Worker). The Worker is named `slack-gate`.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for a full breakdown of the agent design, routing rules, and the planned A2A communication layer.
 
@@ -109,14 +109,14 @@ the origin of `routes` — or the built-ins refuse every dispatch.
 npx wrangler deploy
 ```
 
-Your worker URL will be: `https://slack-gatekeeper.<your-subdomain>.workers.dev`
+Your worker URL will be: `https://slack-gate.<your-subdomain>.workers.dev`
 
 ### 8. Finish Slack configuration
 
 In your Slack App settings, go to **Event Subscriptions → Request URL** and paste:
 
 ```
-https://slack-gatekeeper.<your-subdomain>.workers.dev/slack/events
+https://slack-gate.<your-subdomain>.workers.dev/slack/events
 ```
 
 Save the changes. Slack will verify the URL automatically.

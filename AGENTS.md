@@ -1,7 +1,7 @@
 # AGENTS.md — working in `slack-gate`
 
 Looping AI's Slack gate: the Slack-anchored gatekeeper that `slack.loopingai.org`
-runs from `main`. Its Worker is still named `slack-gatekeeper`. It is not a template,
+runs from `main`. Its Worker is named `slack-gate`, like the repository. It is not a template,
 and it is built on the Dynamic Agents framework, which is developed in
 [`dev-gates`](https://github.com/dynamicagents/dev-gates) and
 [`dev-agents`](https://github.com/dynamicagents/dev-agents), not here.
@@ -68,7 +68,7 @@ redacts it from all output.
 | Command                                                   | Purpose                                          |
 | --------------------------------------------------------- | ------------------------------------------------ |
 | `npm run cf -- verify`                                    | Check the API token                              |
-| `npm run cf -- logs --worker slack-gatekeeper --since 1h` | Historical Worker logs (Observability), digest   |
+| `npm run cf -- logs --worker slack-gate --since 1h`       | Historical Worker logs (Observability), digest   |
 | `npm run cf -- logs --level error --grep MessageWorkflow` | Filter logs by level / message substring         |
 | `npm run cf -- wf`                                        | List Workflow definitions                        |
 | `npm run cf -- wf message-workflow [instanceId]`          | Workflow instances / one instance's steps        |

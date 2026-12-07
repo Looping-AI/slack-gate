@@ -50,7 +50,7 @@ export function builtinPublicJwk(env: Env): JWK & { kid: string } {
  * deployment, not an agent, so it names every tenant for a human reading it.
  */
 const hostManifest: AgentManifest = {
-  name: "slack-gatekeeper",
+  name: "slack-gate",
   description:
     "The Dynamic Agents gatekeeper's built-in agents. Call GetExtendedAgentCard " +
     "with a tenant id for an agent's own card. Tenants: `admin` (the agent " +

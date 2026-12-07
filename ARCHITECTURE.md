@@ -2,7 +2,7 @@
 
 ## Overview
 
-**slack-gatekeeper** is the entry point for all Slack traffic in an agent network. A
+**slack-gate** is the entry point for all Slack traffic in an agent network. A
 Slack event arrives at a stateless Worker, which verifies it, classifies it, and starts
 a durable Workflow. The Workflow resolves which agents the event woke, dispatches an A2A
 task to each, and posts their replies back to Slack. Agents never talk to Slack
