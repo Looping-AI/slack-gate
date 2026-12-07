@@ -23,9 +23,9 @@ import { audienceFor } from "@/a2a/endpoint";
  * below reads the minted artifact and checks it against the package, rather
  * than against a copy of what the package says.
  *
- * The gatekeeper hosts its built-in agents on `@dynamicagents/core`, and still
- * reaches them through core's A2A edge with these same tokens — so the protocol
- * package stays the only coupling on the wire, built-in or remote.
+ * The gatekeeper hosts its built-in agents on `@dynamicagents/agents-core`, and
+ * still reaches them through core's A2A edge with these same tokens — so the
+ * protocol package stays the only coupling on the wire, built-in or remote.
  */
 
 const AGENT_ORIGIN = "https://agent.example.com";
@@ -52,9 +52,10 @@ async function mint(
 
 describe("a minted token, read back through the protocol package", () => {
   it("carries both claims where the package says to look for them", async () => {
-    // Read with the package's own readers — the same ones `@dynamicagents/core`
-    // verifies with. If the gatekeeper ever spelled a claim key by hand and got it
-    // wrong, these come back empty, which is exactly what the remote would see.
+    // Read with the package's own readers — the same ones
+    // `@dynamicagents/agents-core` verifies with. If the gatekeeper ever
+    // spelled a claim key by hand and got it wrong, these come back empty,
+    // which is exactly what the remote would see.
     const payload = decodeJwt(await mint()) as Record<string, unknown>;
 
     expect(readTenantClaim(payload)).toBe("generic");

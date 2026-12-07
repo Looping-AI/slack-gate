@@ -5,7 +5,7 @@ import {
   scriptedModel,
   type MockStep,
   type ModelTurnView
-} from "@dynamicagents/core/testing";
+} from "@dynamicagents/agents-core/testing";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { AdminStepAgent } from "@/agents/admin/agent";

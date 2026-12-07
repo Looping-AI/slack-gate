@@ -19,7 +19,7 @@ import {
   NOTIFICATION_TOKEN_HEADER,
   NOTIFICATIONS_PATH
 } from "@/a2a/notifications/remote";
-import { signCallbackJwt } from "@dynamicagents/core/a2a";
+import { signCallbackJwt } from "@dynamicagents/agents-core/a2a";
 import { builtinJwksUrl } from "@/agents/worker";
 import { makeKey, signJwt, type TestKey } from "../helpers/auth";
 import {

@@ -7,8 +7,11 @@ import {
   type HitlAnswer,
   type HitlRequestData
 } from "@dynamicagents/g2a-protocol";
-import { buildAskingTask, readHumanReply } from "@dynamicagents/core/a2a";
-import { MAX_ASK_OPTIONS } from "@dynamicagents/core/agent";
+import {
+  buildAskingTask,
+  readHumanReply
+} from "@dynamicagents/agents-core/a2a";
+import { MAX_ASK_OPTIONS } from "@dynamicagents/agents-core/agent";
 import { buildMessage } from "@/a2a/parts";
 import {
   buildHitlResponseParts,
@@ -31,10 +34,10 @@ import { messageViolations, viewViolations } from "../helpers/slack-limits";
  * comparison.
  *
  * It is a comparison against the other side's **code**, not against a local
- * restatement of it: the request comes from `@dynamicagents/core/a2a`'s own
- * encoder and the answer goes back through its own reader, so a fixture that
- * drifts from what a core agent builds, or an answer core would refuse, fails
- * here rather than in production.
+ * restatement of it: the request comes from `@dynamicagents/agents-core/a2a`'s
+ * own encoder and the answer goes back through its own reader, so a fixture
+ * that drifts from what a core agent builds, or an answer core would refuse,
+ * fails here rather than in production.
  *
  * **What this catches and what it does not.** A field renamed, removed, or
  * retyped upstream fails these — assignability breaks in one direction or the

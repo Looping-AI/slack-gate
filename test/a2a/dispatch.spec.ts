@@ -52,7 +52,7 @@ import {
 import { useStorageReset } from "../helpers/storage";
 import { choiceForm } from "../helpers/hitl";
 import { REACTION_SYNC_EVENT } from "@/workflows/reaction-helpers";
-import { verifiedCaller } from "@dynamicagents/core/a2a";
+import { verifiedCaller } from "@dynamicagents/agents-core/a2a";
 import type {
   GatekeeperIdentity,
   RemoteIdentity

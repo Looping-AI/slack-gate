@@ -5,7 +5,7 @@ import {
   catalogModel,
   gatewayLogFields,
   type GatewayCorrelation
-} from "@dynamicagents/core/model";
+} from "@dynamicagents/agents-core/model";
 import { AI_GATEWAY_ID, CHAT_MODEL } from "@/config";
 
 /**

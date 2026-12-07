@@ -17,11 +17,11 @@
     "binding": "AI",
     "remote": true
   },
-  // The built-in agents are `@dynamicagents/core` tenants: per tenant, a task
-  // host (the A2A task) and a step agent (the Think turn), each binding named
-  // after its class because core reaches them by name — `hostBinding` and the
-  // pipeline's `step.agent({ agent })` say which. `ARTIFACTS` is core's, and
-  // required: every task host asserts it at start.
+  // The built-in agents are `@dynamicagents/agents-core` tenants: per tenant, a
+  // task host (the A2A task) and a step agent (the Think turn), each binding
+  // named after its class because core reaches them by name — `hostBinding`
+  // and the pipeline's `step.agent({ agent })` say which. `ARTIFACTS` is
+  // core's, and required: every task host asserts it at start.
   "durable_objects": {
     "bindings": [
       { "class_name": "AdminHost", "name": "AdminHost" },

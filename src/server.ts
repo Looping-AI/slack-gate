@@ -18,9 +18,10 @@ export { ReactionWorkflow } from "./workflows/reaction";
 export { CancelWorkflow } from "./workflows/cancel";
 export { MaintenanceWorkflow } from "./workflows/maintenance";
 
-// The built-in agents — `@dynamicagents/core` tenants. Per tenant: the task host
-// that owns its A2A tasks, the workflow that runs each one, and the step agent
-// the turn runs on (see src/agents/worker.ts for how they are mounted).
+// The built-in agents — `@dynamicagents/agents-core` tenants. Per tenant: the
+// task host that owns its A2A tasks, the workflow that runs each one, and the
+// step agent the turn runs on (see src/agents/worker.ts for how they are
+// mounted).
 export { AdminHost } from "./agents/admin/host";
 export { AdminWorkflow } from "./agents/admin/workflow";
 export { AdminStepAgent } from "./agents/admin/agent";
@@ -30,7 +31,7 @@ export { OnboardingStepAgent } from "./agents/onboarding/agent";
 export { AvatarStore } from "./agents/avatar-store";
 // Core's own class, re-exported unmodified: `ARTIFACTS` resolves to it by name,
 // and every task host refuses to start without it.
-export { Artifacts } from "@dynamicagents/core/artifacts";
+export { Artifacts } from "@dynamicagents/agents-core/artifacts";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {

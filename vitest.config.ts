@@ -3,7 +3,7 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import path from "path";
 // The realm-neutral slice: this file runs in Node, and the `/testing` barrel
 // pulls in `cloudflare:test`, which fails at load here.
-import { TEST_AGENT_PRIVATE_JWK } from "@dynamicagents/core/testing/fixtures";
+import { TEST_AGENT_PRIVATE_JWK } from "@dynamicagents/agents-core/testing/fixtures";
 
 // Test defaults for required secrets. Real env vars (CI/shell) take precedence via ??=.
 process.env.SLACK_BOT_TOKEN ??= "xoxb-test-token";

@@ -1,5 +1,5 @@
 import type { ThinkModel, TurnConfig, TurnContext } from "@cloudflare/think";
-import { StepAgent } from "@dynamicagents/core/agent";
+import { StepAgent } from "@dynamicagents/agents-core/agent";
 import type { ContextConfig } from "agents/context";
 import type { LanguageModel, ToolSet } from "ai";
 import { turnAuthorId } from "@/a2a/turn";
