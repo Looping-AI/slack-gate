@@ -75,7 +75,7 @@ function alreadyResolvedText(row: HitlFormRow): string {
 }
 
 /**
- * The `block_id` of the one line the gatekeeper adds to a prompt about its
+ * The `block_id` of the one line the gate adds to a prompt about its
  * answer — on its way, or didn't arrive. Fixed, so each new line replaces the
  * last instead of stacking under it when the same prompt fails more than once.
  */
@@ -95,7 +95,7 @@ function blockField(block: unknown, key: string): unknown {
   return isRecord(block) ? block[key] : undefined;
 }
 
-/** A prompt's blocks with the gatekeeper's delivery note, if any, taken out. */
+/** A prompt's blocks with the gate's delivery note, if any, taken out. */
 function withoutDeliveryNote(blocks: readonly unknown[]): unknown[] {
   return blocks.filter(
     (b) => blockField(b, "block_id") !== DELIVERY_NOTE_BLOCK_ID

@@ -207,7 +207,7 @@ describe("admin tools — per-agent task deadline", () => {
       .agents[0].taskDeadlineSeconds;
   }
 
-  it("defaults to the gatekeeper's hour and surfaces it on read", async () => {
+  it("defaults to the gate's hour and surfaces it on read", async () => {
     const d = deps();
     await agentsCreate(d, {
       name: "dl-default-agent",
@@ -627,7 +627,7 @@ describe("admin tools — derive displayName from card (iconUrl is never card-so
       tenantId: "main",
       notifyOn: "mention"
     });
-    // Give the agent a gatekeeper-hosted avatar, then re-point the endpoint.
+    // Give the agent a gate-hosted avatar, then re-point the endpoint.
     const withSeams: AdminToolDeps = {
       ...d,
       generateImage: async () => ({
@@ -847,7 +847,7 @@ describe("admin tools — self_set_avatar", () => {
     expect(await getAdminIconUrl()).toBe(res.iconUrl);
   });
 
-  it("errors when the gatekeeper public URL isn't known yet", async () => {
+  it("errors when the gate public URL isn't known yet", async () => {
     const d = avatarDeps();
     expect(await selfSetAvatar(d, {})).toHaveProperty("error");
   });
@@ -990,7 +990,7 @@ describe("admin tools — agents_regenerate_avatar", () => {
     expect(res.error).toContain("not available");
   });
 
-  it("errors when the gatekeeper public URL isn't known yet", async () => {
+  it("errors when the gate public URL isn't known yet", async () => {
     const d = avatarDeps();
     await registerAgentFor("nourl-agent", d);
     expect(

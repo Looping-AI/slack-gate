@@ -26,11 +26,11 @@ import { deliverTaskToSlack, TaskDeliveryValidationError } from "./shared";
 export { NOTIFICATION_TOKEN_HEADER } from "@dynamicagents/g2a-protocol";
 
 /**
- * The gatekeeper path every agent POSTs A2A Task snapshots to — remote agents
+ * The gate path every agent POSTs A2A Task snapshots to — remote agents
  * and the built-in tenants alike.
  *
  * Deliberately **not** in the protocol package. It is not a shared constant at
- * all: the gatekeeper hands each agent the full callback URL in the
+ * all: the gate hands each agent the full callback URL in the
  * `taskPushNotificationConfig`, and the agent POSTs to whatever it was given. No
  * remote ever spells this path, so nothing can drift from it.
  */
@@ -38,7 +38,7 @@ export const NOTIFICATIONS_PATH = "/a2a/notifications";
 
 const OK = () => new Response("ok", { status: 200 });
 
-/** Record a gatekeeper-controlled callback rejection for the reaction backstop. */
+/** Record a gate-controlled callback rejection for the reaction backstop. */
 async function captureCallbackError(
   token: string,
   message: string
@@ -150,7 +150,7 @@ export async function handleRemoteAgentNotification(
   // A2A v1.0 push notifications carry the protobuf-JSON of a `StreamResponse`
   // (the same envelope the streaming transports use), not the bare `Task` v0.3
   // POSTed. Parse it through the generated decoder so enum names and part
-  // shapes are normalized, then flatten to the gatekeeper's task view — an
+  // shapes are normalized, then flatten to the gate's task view — an
   // envelope that advances no task lifecycle (an artifact delta, or a
   // stand-alone message) carries nothing this callback can deliver.
   let body: unknown;

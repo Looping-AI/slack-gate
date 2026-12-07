@@ -163,7 +163,7 @@ function stub(
           params?: { message?: Message };
         };
         // The message arrives as protobuf-JSON; decode it so assertions run
-        // against the same typed shape the gatekeeper sent.
+        // against the same typed shape the gate sent.
         captured.resumeMessages.push(
           Message.fromJSON(rpc.params?.message ?? {})
         );
@@ -172,7 +172,7 @@ function stub(
           throw new TypeError("fetch failed");
         }
         if (opts.rejectResume) {
-          // Sync reply instead of a Task ack → the gatekeeper treats it as a non-accept.
+          // Sync reply instead of a Task ack → the gate treats it as a non-accept.
           return Response.json({
             jsonrpc: "2.0",
             id: rpc.id ?? 1,
@@ -269,7 +269,7 @@ function promptBlocks(requestId: string): unknown[] {
 /**
  * A click on the prompt's button for `optionId`. Slack sends the message's
  * blocks as they are at the moment of the click; pass `blocks` to click a
- * prompt the gatekeeper has since changed.
+ * prompt the gate has since changed.
  */
 function buttonAction(
   requestId: string,
@@ -506,7 +506,7 @@ describe("handleSlackInteractivity", () => {
  *
  * All of it runs in `ctx.waitUntil`, after Slack has its ack and shows nothing
  * more of its own accord, so every sign of what happened is an update the
- * gatekeeper makes. The waits between attempts are the runtime's
+ * gate makes. The waits between attempts are the runtime's
  * `scheduler.wait`, stubbed here so the ladder is recorded rather than slept.
  */
 describe("an answer that doesn't reach the agent", () => {
@@ -585,7 +585,7 @@ describe("an answer that doesn't reach the agent", () => {
     stub(captured, { failResume: 6 });
 
     await click(buttonAction("req-again", "approve"));
-    // Slack hands back the prompt as the gatekeeper last left it, note included.
+    // Slack hands back the prompt as the gate last left it, note included.
     await click(
       buttonAction(
         "req-again",
@@ -714,7 +714,7 @@ describe("an answer that doesn't reach the agent", () => {
  * The size bound on a typed answer, enforced where it can still be corrected.
  *
  * The agent runtime refuses message text over `MAX_MESSAGE_TEXT_BYTES`. If the
- * gatekeeper finds that out during the resume — which runs in `ctx.waitUntil`,
+ * gate finds that out during the resume — which runs in `ctx.waitUntil`,
  * after the response has gone — the prompt has already been claimed, so the
  * answer is lost and the question can never be answered again. These three cases
  * pin the boundary that keeps it correctable instead: one byte over, exactly at

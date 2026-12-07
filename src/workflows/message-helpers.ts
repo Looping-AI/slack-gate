@@ -118,7 +118,7 @@ export function feedText(p: MessageWorkflowParams): string {
  * *authored* message's user rather than the actor's (see `messageEditFromEvent`),
  * so on a delete it is whoever wrote the message, not whoever removed it.
  * Mentioning them would wake someone who did nothing, so such a turn records
- * {@link STARTED_BY_PROCESS} — the gatekeeper fed the turn in, and no sentinel is
+ * {@link STARTED_BY_PROCESS} — the gate fed the turn in, and no sentinel is
  * ever rendered as a mention.
  */
 export function startedBy(p: MessageWorkflowParams): string {
@@ -393,7 +393,7 @@ export async function cancelAndReconcile(
 /**
  * Notice posted when a stop wasn't honored — for both `unsupported` and `error`.
  * The cause differs but the user-visible consequence is identical, and the
- * gatekeeper shouldn't leak transport detail into the thread.
+ * gate shouldn't leak transport detail into the thread.
  *
  * Says the reply is discarded rather than promising it will arrive: the row is
  * terminal from the moment the stop was issued, so a reply the agent still
@@ -409,16 +409,16 @@ export type CancelReason = "user" | "task-timeout";
 /** Who or what issued a stop, for the one log line that records it. */
 export interface CancelOrigin {
   reason: CancelReason;
-  /** Slack user id that tapped 🛑; null when the gatekeeper timed the task out. */
+  /** Slack user id that tapped 🛑; null when the gate timed the task out. */
   actorUserId: string | null;
 }
 
 /**
  * Stop one non-terminal task via the standard A2A `tasks/cancel`, reconciling the
- * gatekeeper ledger from the (synchronous) response — a conformant agent sends no
- * push callback after cancellation, so the gatekeeper is the source of truth here.
+ * gate ledger from the (synchronous) response — a conformant agent sends no
+ * push callback after cancellation, so the gate is the source of truth here.
  *
- * Shared by both triggers: a human's 🛑 (`CancelWorkflow`) and the gatekeeper's own
+ * Shared by both triggers: a human's 🛑 (`CancelWorkflow`) and the gate's own
  * processing-deadline cancel (`ReactionWorkflow`). They differ only in what the
  * user is told and in the `origin` recorded below.
  *

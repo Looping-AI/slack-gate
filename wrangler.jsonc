@@ -124,18 +124,27 @@
     }
   ],
   "vars": {
-    // Core's gatekeeper allowlist for the built-in tenants: they accept tokens
-    // from this gatekeeper and no other. Must equal the origin of `routes`
+    // Core's gate allowlist for the built-in tenants: they accept tokens
+    // from this gate and no other. Must equal the origin of `routes`
     // above, which is what `public_url` pins as the JWT issuer.
+    //
+    // Spelled `GATEKEEPER_` because `@dynamicagents/agents-core` reads this
+    // exact name, so it is core's to rename, not ours.
     "GATEKEEPER_ORIGINS": "https://slack.loopingai.org"
   },
   "secrets": {
     "required": [
       "SLACK_BOT_TOKEN",
       "SLACK_SIGNING_SECRET",
+      // Also still `GATEKEEPER_`, but for a different reason: Cloudflare
+      // secrets are write-only, so renaming the binding cannot carry the
+      // stored key over. It would mean minting a new one, which rotates the
+      // gate's signing identity and breaks every remote agent still holding
+      // the cached JWKS. Worth doing as its own deliberate rotation, not as
+      // part of a terminology rename.
       "GATEKEEPER_JWT_PRIVATE_KEY",
       // The built-in tenants' own Ed25519 key (`npx da-keys`): signs their
-      // card and every push callback. Separate from the gatekeeper's token
+      // card and every push callback. Separate from the gate's token
       // key so no one key signs two kinds of token.
       "A2A_SIGNING_KEY"
     ]

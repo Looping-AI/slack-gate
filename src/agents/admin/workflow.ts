@@ -11,7 +11,7 @@ import { TASK_RECONCILE } from "@/config";
  * The admin's pipeline: one step, the whole task, on the `AdminStepAgent`.
  *
  * The step takes joins, so a reply in the thread reaches the task the admin
- * already has open rather than starting a second one beside it. The gatekeeper
+ * already has open rather than starting a second one beside it. The gate
  * has sent joins since #143; this is the half that takes them.
  */
 export class AdminWorkflow extends TaskWorkflow<Env> {

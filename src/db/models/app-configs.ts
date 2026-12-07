@@ -6,7 +6,7 @@ import { sanitizeDisplayName } from "@/util/slack-text";
 /**
  * The deployment's key/value configuration store — one scope, because there is
  * one deployment: a Worker is bound to a single Slack workspace for good (see
- * `anchorTeamId`), and the gatekeeper no longer partitions anything below it.
+ * `anchorTeamId`), and the gate no longer partitions anything below it.
  * The table, `workspace_configs`, is keyed by `key` alone.
  */
 

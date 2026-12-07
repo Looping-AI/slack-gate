@@ -7,7 +7,7 @@ Slack event arrives at a stateless Worker, which verifies it, classifies it, and
 a durable Workflow. The Workflow resolves which agents the event woke, dispatches an A2A
 task to each, and posts their replies back to Slack. Agents never talk to Slack
 themselves, and Slack never reaches an agent directly — that crossing is what gives the
-gatekeeper its name.
+gate its name.
 
 Everything an agent turn does happens asynchronously inside a Workflow. The `fetch`
 handler only verifies, classifies, and acks, because Slack's ack budget is 3 seconds and
@@ -22,7 +22,7 @@ classes Cloudflare resolves `class_name` against, and routes these paths:
 
 | Method + path                                                      | Handler                                                                                            |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `GET /.well-known/jwks.json`                                       | The gatekeeper's Ed25519 **public** JWKS, for remote agents verifying its tokens                   |
+| `GET /.well-known/jwks.json`                                       | The gate's Ed25519 **public** JWKS, for remote agents verifying its tokens                         |
 | `POST /slack/events`                                               | Slack Events ingest — verify signature, classify, start a Workflow, ack                            |
 | `POST /slack/interactivity`                                        | Slack Interactivity — button clicks, selects, and modal submissions from human-in-the-loop prompts |
 | `POST /a2a/notifications`                                          | Every agent's push callback — remote and built-in — delivering its A2A Task                        |
@@ -45,7 +45,7 @@ Two agents ship in this repo, built on [`@dynamicagents/agents-core`](https://gi
 and its Think-based runtime — the same foundation a remote agent from
 `Looping-AI/coding-agents` stands on. Each is a core **tenant**: a task host that owns its
 A2A tasks, a task workflow that runs each one, and a step agent the turn runs on
-(`src/agents/<tenant>/`). What is the gatekeeper's own is the soul, the memory block
+(`src/agents/<tenant>/`). What is the gate's own is the soul, the memory block
 and the tools; the turn, `ask_user`, cancellation, retries, compaction and delivery are
 core's.
 
@@ -54,13 +54,13 @@ core's.
 | `admin`      | `admin`                  | One. Registry CRUD through admin tools; anyone in the admin channel may use them.                               |
 | `onboarding` | `onboarding:{dmChannel}` | One per direct-message channel. A DM concierge — it routes people with words, and can ask for a directory sync. |
 
-They are reached **the way a remote agent is**: dispatch mints the same gatekeeper
+They are reached **the way a remote agent is**: dispatch mints the same gate
 JWT and sends the same accept-first `SendMessage`, and the reply comes back as a
 signed push to `/a2a/notifications`. Only two things differ. The endpoint is derived
 from the public URL (`/agents/a2a`) rather than registered, and dispatch hands the
 request to the mounted core edge (`src/agents/worker.ts`) in-process instead of
 dialing it. The callback is verified against the built-ins' own `A2A_SIGNING_KEY`.
-The mounted tenants accept only an identity the gatekeeper minted for a built-in, so a
+The mounted tenants accept only an identity the gate minted for a built-in, so a
 remote agent registered against this origin cannot reach the admin's tools.
 
 Avatars the admin generates live in a separate `AvatarStore` Durable Object, served
@@ -83,7 +83,7 @@ a per-task token.
 
 ## Workflows
 
-The gatekeeper's own Workflows are bound in `wrangler.jsonc` and live in `src/workflows/`:
+The gate's own Workflows are bound in `wrangler.jsonc` and live in `src/workflows/`:
 
 | Workflow              | Started by                               | Does                                                                                                                       |
 | --------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -95,14 +95,14 @@ The gatekeeper's own Workflows are bound in `wrangler.jsonc` and live in `src/wo
 | `MaintenanceWorkflow` | nightly cron                             | Expires human-in-the-loop prompts past their TTL and sweeps resolved rows                                                  |
 
 Each built-in tenant also runs its tasks as a core task workflow — `AdminWorkflow` and
-`OnboardingWorkflow`, in `src/agents/` — started by its task host, not by the gatekeeper.
+`OnboardingWorkflow`, in `src/agents/` — started by its task host, not by the gate.
 
 ---
 
 ## Message routing
 
 Routing is resolved in `src/router/` against the D1 registry, not hardcoded by channel
-type. The gatekeeper does not decide who replies — it fans the turn out to every agent the
+type. The gate does not decide who replies — it fans the turn out to every agent the
 event woke, and each agent classifies internally whether to respond.
 
 Each agent carries its own `notify_on` setting, and `agent_channels` says which channels
@@ -119,7 +119,7 @@ it is allowed on:
 - A **DM** (Slack channel id starting with `D`) → the `onboarding` built-in; a DM is an
   implicit mention.
 
-When nothing applies, the resolver returns an empty list and the gatekeeper stays silent.
+When nothing applies, the resolver returns an empty list and the gate stays silent.
 
 A thread is a task's conversation. A message in a thread where a woken agent already has a
 task open joins that task as its next message, and gets no 🛑, row or deadline of its own:
@@ -144,7 +144,7 @@ and migrations in `migrations/` (drizzle-generated; `npm run db:generate`).
 | Table               | Purpose                                                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `slack_users`       | Slack user profiles and permission flags — `is_org_admin` is admin-channel membership, written by the lifecycle workflow and by reconcile                          |
-| `slack_channels`    | Channel ids and names seen by the gatekeeper                                                                                                                       |
+| `slack_channels`    | Channel ids and names seen by the gate                                                                                                                             |
 | `agents`            | The agent registry — kind (`local`/`remote`), tenant, endpoint, card signing pin, `notify_on`, `task_deadline_seconds` (per-agent reply budget, 1 hour by default) |
 | `agent_channels`    | Which agents are allowed on which channels                                                                                                                         |
 | `agent_tasks`       | Correlation rows tying an A2A task back to its Slack message                                                                                                       |

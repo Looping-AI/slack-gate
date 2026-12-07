@@ -80,7 +80,7 @@ cp .env.example .env
 
 `wrangler dev` loads variables from `.env` locally. Keep this file uncommitted.
 
-### 6. Generate gatekeeper identity key
+### 6. Generate gate identity key
 
 ```bash
 npm run keygen
@@ -99,7 +99,7 @@ npx da-keys --kid builtin-1
 ```
 
 Set the printed key as `A2A_SIGNING_KEY` the same way. Keep the two keys
-separate: one signs the gatekeeper's tokens, the other the built-ins' callbacks.
+separate: one signs the gate's tokens, the other the built-ins' callbacks.
 `GATEKEEPER_ORIGINS` in `wrangler.jsonc` must name the Worker's public origin —
 the origin of `routes` — or the built-ins refuse every dispatch.
 
@@ -121,7 +121,7 @@ https://slack-gate.<your-subdomain>.workers.dev/slack/events
 
 Save the changes. Slack will verify the URL automatically.
 
-Your gatekeeper is live. Mention the bot in a channel (`@your-bot`) or send it a DM.
+Your gate is live. Mention the bot in a channel (`@your-bot`) or send it a DM.
 
 ---
 
@@ -154,14 +154,14 @@ You first need a domain managed by Cloudflare. Once you have one, create a named
 **One-time setup:**
 
 ```bash
-npx wrangler tunnel create slack-gatekeeper-dev
-npx wrangler tunnel route dns slack-gatekeeper-dev some-random-string.yourdomain.com
+npx wrangler tunnel create slack-gate-dev
+npx wrangler tunnel route dns slack-gate-dev some-random-string.yourdomain.com
 ```
 
 **Daily dev** (single command — tunnel starts alongside the dev server):
 
 ```bash
-npx wrangler dev --tunnel --tunnel-name slack-gatekeeper-dev
+npx wrangler dev --tunnel --tunnel-name slack-gate-dev
 ```
 
 > **Prerequisite:** your domain must be added to your Cloudflare account (free).
@@ -174,7 +174,7 @@ Use `https://some-random-string.yourdomain.com/slack/events` as your Slack Reque
 
 ```
 src/
-  server.ts       # Gatekeeper: Slack webhook handling, AI handler, scheduling
+  server.ts       # Gate: Slack webhook handling, AI handler, scheduling
 
 wrangler.jsonc    # Worker name, Durable Object bindings, AI binding
 package.json      # Dependencies and scripts
@@ -191,19 +191,19 @@ ARCHITECTURE.md   # Agent design, routing, and future A2A layer
 
 ---
 
-## Building an agent for this gatekeeper
+## Building an agent for this gate
 
 Scaffold one with **`npm create dynamicagents`**. Looping AI's own agents are in [Looping-AI/coding-agents](https://github.com/Looping-AI/coding-agents).
 
-Either way, the agent gets the whole zero-trust A2A edge (gatekeeper-JWT verification, AgentCard signing, JSON-RPC routing, the push-notification callback) from [`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core), so what you write is its identity, its capabilities and its config.
+Either way, the agent gets the whole zero-trust A2A edge (gate-JWT verification, AgentCard signing, JSON-RPC routing, the push-notification callback) from [`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core), so what you write is its identity, its capabilities and its config.
 
-Register it with this gatekeeper using its **endpoint** and its **tenant id** — several agents share one endpoint and are told apart by the tenant claim in the token this gatekeeper mints. See [`test/auth/wire-contract.spec.ts`](test/auth/wire-contract.spec.ts) for the exact contract the two sides share.
+Register it with this gate using its **endpoint** and its **tenant id** — several agents share one endpoint and are told apart by the tenant claim in the token this gate mints. See [`test/auth/wire-contract.spec.ts`](test/auth/wire-contract.spec.ts) for the exact contract the two sides share.
 
 ---
 
 ## One Worker, one Slack workspace
 
-A deployed instance of this gatekeeper is **permanently bound to a single Slack workspace** (team ID) — the only sense in which "workspace" means anything here, now that the gatekeeper has one agent registry and one admin channel rather than sub-workspaces of its own. On the first `reconcile()` run, the bot's workspace is pinned as a write-once anchor in D1. Every subsequent reconcile, and every inbound Slack event, asserts this anchor. A mismatch causes an immediate abort — no registry writes occur.
+A deployed instance of this gate is **permanently bound to a single Slack workspace** (team ID) — the only sense in which "workspace" means anything here, now that the gate has one agent registry and one admin channel rather than sub-workspaces of its own. On the first `reconcile()` run, the bot's workspace is pinned as a write-once anchor in D1. Every subsequent reconcile, and every inbound Slack event, asserts this anchor. A mismatch causes an immediate abort — no registry writes occur.
 
 This is intentional. Every channel ID, user ID, primary-owner flag, and auth assumption stored in D1 is workspace-specific. Swapping the bot token to a different workspace while reusing the same Worker state would silently corrupt all of that data.
 

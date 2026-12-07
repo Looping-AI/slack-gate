@@ -8,9 +8,9 @@ import {
   onboardingIdentity
 } from "@/agents/identity";
 
-// The identity the gatekeeper mints for a built-in is what core names the
+// The identity the gate mints for a built-in is what core names the
 // tenant's objects by, and `isBuiltinIdentity` is what keeps a remote agent's
-// token — valid, signed by this same gatekeeper — out of the built-in tenants.
+// token — valid, signed by this same gate — out of the built-in tenants.
 
 describe("the built-in identities", () => {
   it("names the admin outright and onboarding by its DM channel", () => {
@@ -89,7 +89,7 @@ describe("isBuiltinIdentity", () => {
 
   it("refuses a remote agent's identity, even one keyed like a built-in", () => {
     // What a remote row registered against this origin with tenant `admin`
-    // would carry: a real gatekeeper token, but `kind: "remote"`.
+    // would carry: a real gate token, but `kind: "remote"`.
     expect(
       isBuiltinIdentity("admin", { ...adminIdentity(), kind: "remote" })
     ).toBe(false);
@@ -110,7 +110,7 @@ describe("isBuiltinIdentity", () => {
   it("refuses the key the card verifier signs with", () => {
     // `endpointVerifier` mints `admin:registration` to read a candidate agent's
     // card. It is deliberately not the admin's key, so even if such a token were
-    // somehow aimed at this gatekeeper's own tenants it would stop here.
+    // somehow aimed at this gate's own tenants it would stop here.
     expect(
       isBuiltinIdentity("admin", {
         key: "admin:registration",

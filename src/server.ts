@@ -37,8 +37,8 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
 
-    // Public JWKS — the gatekeeper's Ed25519 signing public key(s). Remote (custom)
-    // A2A agents fetch this to verify the gatekeeper-identity JWT on each request.
+    // Public JWKS — the gate's Ed25519 signing public key(s). Remote (custom)
+    // A2A agents fetch this to verify the gate-identity JWT on each request.
     // Only public key material is ever exposed; no secret is shared.
     if (request.method === "GET" && url.pathname === JWKS_PATH) {
       return Response.json(getPublicJwks(), {
@@ -49,7 +49,7 @@ export default {
     // Slack webhook ingest — verify the signature, classify the event, trigger
     // the matching durable Workflow, and ack within Slack's 3s budget. All agent
     // work happens asynchronously inside the Workflow, never inline here. The
-    // gatekeeper's public origin (JWT issuer/jku anchor) is discovered inside
+    // gate's public origin (JWT issuer/jku anchor) is discovered inside
     // handleSlackEvent, only after the Slack signature has been verified.
     if (request.method === "POST" && url.pathname === "/slack/events") {
       return handleSlackEvent(request, ctx);
@@ -89,7 +89,7 @@ export default {
 
     // The built-in agents' A2A endpoint: their JSON-RPC, card-signing JWKS and
     // stub card. Dispatch normally reaches it in-process; it is public because
-    // a card has to be, and core's checks — this gatekeeper's token, minted for
+    // a card has to be, and core's checks — this gate's token, minted for
     // that tenant — are what guard it.
     if (isAgentsRoute(url)) {
       return agentsWorker(request, env);

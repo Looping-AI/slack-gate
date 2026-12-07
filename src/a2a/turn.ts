@@ -1,5 +1,5 @@
 /**
- * The `<turn>` wrapper: who / where / when, inlined by the gatekeeper into the
+ * The `<turn>` wrapper: who / where / when, inlined by the gate into the
  * text of every turn it dispatches, built-in and remote alike.
  *
  * Nothing structured rides beside it. An agent built on
@@ -47,7 +47,7 @@ function escAttr(value: string): string {
 
 /**
  * Strip any `<turn …>` / `</turn>` lookalikes from user body text so a crafted
- * message cannot inject gatekeeper-authored provenance wrappers into model context.
+ * message cannot inject gate-authored provenance wrappers into model context.
  */
 function sanitizeBody(text: string): string {
   return text.replace(/<\s*\/?\s*turn(\s[^>]*)?\s*>/gi, "");
@@ -75,9 +75,9 @@ export function renderTurn(text: string, ctx: TurnContext): string {
 
 /**
  * The Slack user id of a turn's author, read back off a wrapper this
- * gatekeeper rendered — or null for text that does not open with one. Only the
+ * gate rendered — or null for text that does not open with one. Only the
  * leading wrapper counts: the body is sanitized of lookalikes, so it is the
- * gatekeeper's own.
+ * gate's own.
  */
 export function turnAuthorId(text: string): string | null {
   const m = /^<turn\b[^>]*\sid="([^"]*)"/.exec(text);
@@ -99,7 +99,7 @@ function unescAttr(value: string): string {
   );
 }
 
-/** Build the {@link TurnContext} the gatekeeper wraps each outbound turn with. */
+/** Build the {@link TurnContext} the gate wraps each outbound turn with. */
 export function turnContextFromPayload(p: {
   user: { slackUserId: string; displayName: string | null };
   channelId: string;
