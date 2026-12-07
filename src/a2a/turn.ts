@@ -2,9 +2,10 @@
  * The `<turn>` wrapper: who / where / when, inlined by the gatekeeper into the
  * text of every turn it dispatches, built-in and remote alike.
  *
- * Nothing structured rides beside it. An agent built on `@dynamicagents/core`
- * never sees A2A message metadata — only text crosses into its runtime — so the
- * wrapper is the one place a model reads who is speaking to it.
+ * Nothing structured rides beside it. An agent built on
+ * `@dynamicagents/agents-core` never sees A2A message metadata — only text
+ * crosses into its runtime — so the wrapper is the one place a model reads who
+ * is speaking to it.
  */
 
 /**

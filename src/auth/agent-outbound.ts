@@ -25,8 +25,9 @@ import {
 /**
  * The claim names and the algorithm, re-exported from the protocol package — the
  * one artifact both sides can share, because **the gatekeeper must never import
- * `@dynamicagents/core`**. Owning them in one place is also what makes a namespace
- * move a single deliberate edit rather than two copies kept in step by a comment.
+ * `@dynamicagents/agents-core`**. Owning them in one place is also what makes a
+ * namespace move a single deliberate edit rather than two copies kept in step
+ * by a comment.
  */
 export { IDENTITY_CLAIM, TENANT_CLAIM } from "@dynamicagents/g2a-protocol";
 

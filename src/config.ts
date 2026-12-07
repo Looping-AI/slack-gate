@@ -1,4 +1,4 @@
-import type { Reconcile } from "@dynamicagents/core/workflow";
+import type { Reconcile } from "@dynamicagents/agents-core/workflow";
 
 /**
  * Name of the one Slack channel whose members administer the agents.

@@ -39,9 +39,9 @@ maintenance Workflows.
 
 ## Components
 
-### Built-in agents (`@dynamicagents/core` tenants)
+### Built-in agents (`@dynamicagents/agents-core` tenants)
 
-Two agents ship in this repo, built on [`@dynamicagents/core`](https://github.com/dynamicagents/core)
+Two agents ship in this repo, built on [`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core)
 and its Think-based runtime — the same foundation a remote agent from
 `Looping-AI/coding-agents` stands on. Each is a core **tenant**: a task host that owns its
 A2A tasks, a task workflow that runs each one, and a step agent the turn runs on

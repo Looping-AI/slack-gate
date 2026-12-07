@@ -1,9 +1,9 @@
-import type { AgentManifest, TaskAgent } from "@dynamicagents/core/a2a";
+import type { AgentManifest, TaskAgent } from "@dynamicagents/agents-core/a2a";
 import {
   createA2AWorker,
   defineAgent,
   type MountedAgent
-} from "@dynamicagents/core/worker";
+} from "@dynamicagents/agents-core/worker";
 import { endpointUrl } from "@dynamicagents/g2a-protocol";
 import type { JWK } from "jose";
 import { manifest as adminManifest } from "./admin/manifest";

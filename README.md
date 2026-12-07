@@ -91,7 +91,7 @@ Set the printed key as `GATEKEEPER_JWT_PRIVATE_KEY` in `.env` for local dev, and
 deploy it with `wrangler deploy --secrets-file .env` or `wrangler secret put`.
 
 The built-in agents (admin and onboarding) are
-[`@dynamicagents/core`](https://github.com/dynamicagents/core) agents running in
+[`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core) agents running in
 this Worker, and they sign their own replies with a second key:
 
 ```bash
@@ -184,7 +184,7 @@ ARCHITECTURE.md   # Agent design, routing, and future A2A layer
 ## What's included
 
 - **Slack webhook handler** — URL verification + event routing
-- **Built-in agents** — an admin agent for the agent registry and an onboarding concierge per DM, running on [`@dynamicagents/core`](https://github.com/dynamicagents/core) and OpenAI `gpt-6-luna` through AI Gateway (no provider API key in the Worker)
+- **Built-in agents** — an admin agent for the agent registry and an onboarding concierge per DM, running on [`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core) and OpenAI `gpt-6-luna` through AI Gateway (no provider API key in the Worker)
 - **Task scheduling** — One-time, delayed, and cron-based reminders posted back to Slack
 - **Durable Object persistence** — SQLite-backed state via the Agents SDK
 - **CI/CD** — GitHub Actions sanity check (format + lint + TypeScript) on every push, and automatic deploy to Cloudflare on every green merge to `main`
@@ -195,7 +195,7 @@ ARCHITECTURE.md   # Agent design, routing, and future A2A layer
 
 Scaffold one with **`npm create dynamicagents`**. Looping AI's own agents are in [Looping-AI/coding-agents](https://github.com/Looping-AI/coding-agents).
 
-Either way, the agent gets the whole zero-trust A2A edge (gatekeeper-JWT verification, AgentCard signing, JSON-RPC routing, the push-notification callback) from [`@dynamicagents/core`](https://github.com/dynamicagents/core), so what you write is its identity, its capabilities and its config.
+Either way, the agent gets the whole zero-trust A2A edge (gatekeeper-JWT verification, AgentCard signing, JSON-RPC routing, the push-notification callback) from [`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core), so what you write is its identity, its capabilities and its config.
 
 Register it with this gatekeeper using its **endpoint** and its **tenant id** — several agents share one endpoint and are told apart by the tenant claim in the token this gatekeeper mints. See [`test/auth/wire-contract.spec.ts`](test/auth/wire-contract.spec.ts) for the exact contract the two sides share.
 

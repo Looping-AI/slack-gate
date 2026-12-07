@@ -1,5 +1,5 @@
-import { ASK_USER_TOOL_NAME } from "@dynamicagents/core/agent";
-import type { A2ACopy } from "@dynamicagents/core/task";
+import { ASK_USER_TOOL_NAME } from "@dynamicagents/agents-core/agent";
+import type { A2ACopy } from "@dynamicagents/agents-core/task";
 
 /**
  * The words the built-in agents say that core refuses to write, and the lines

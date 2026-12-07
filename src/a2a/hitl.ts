@@ -31,10 +31,10 @@ import { dataOf, dataPart, textPart } from "@/a2a/parts";
  * `src/slack/hitl/`'s.
  *
  * Only the request is validated, because only the request arrives here. The
- * answer and the timeout are what this side *sends*; the side that reads them is
- * `@dynamicagents/core/a2a`'s `readHumanReply`, so what either is allowed to
- * hold is stated there, once, and `test/a2a/hitl-contract.spec.ts` drives that
- * reader over what the builders here emit.
+ * answer and the timeout are what this side *sends*; the side that reads them
+ * is `@dynamicagents/agents-core/a2a`'s `readHumanReply`, so what either is
+ * allowed to hold is stated there, once, and `test/a2a/hitl-contract.spec.ts`
+ * drives that reader over what the builders here emit.
  *
  * Flow:
  * - An agent that needs a person emits a status update whose
