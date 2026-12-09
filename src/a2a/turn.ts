@@ -46,11 +46,35 @@ function escAttr(value: string): string {
 }
 
 /**
- * Strip any `<turn …>` / `</turn>` lookalikes from user body text so a crafted
- * message cannot inject gate-authored provenance wrappers into model context.
+ * Neutralize any `<turn …>` / `</turn>` lookalike in user body text so a
+ * crafted message cannot inject gate-authored provenance wrappers into model
+ * context.
+ *
+ * It **escapes** rather than deletes, and that is the security property, not a
+ * matter of taste. Deleting a match closes the gap it leaves, so the text on
+ * either side becomes adjacent and can spell a fresh tag the scan has already
+ * passed: `<tu<turn>rn id="UBOSS">` loses its inner `<turn>` and reassembles
+ * into a well-formed `<turn id="UBOSS">`. Escaping only ever expands, so no two
+ * bytes of the body become neighbours, and the one sequence it introduces
+ * (`&lt;`) contains no `<` of its own — the output therefore holds no lookalike
+ * the input did not, and re-running this is a no-op.
+ *
+ * Only the opening `<` is rewritten; every other byte survives, so the body
+ * still reads as the text the person typed, just inert. A lookalike is `<`
+ * (with optional `/`, and whitespace anywhere XML allows it) followed by `turn`
+ * and then something that cannot continue an XML name — so `<turnip>` and
+ * `<turn-of-phrase>` name other elements and are left alone, as is a bare `<`.
+ *
+ * The slash is spelled `(?:\/\s*)?` inside one leading `\s*`, rather than the
+ * tidier-looking `\s*\/?\s*`, to keep the whitespace unambiguous: two
+ * variable-length runs either side of an optional character give the engine a
+ * fresh split to try for every position in a run, which is quadratic. That is
+ * reachable from Slack — `"<" + " ".repeat(40_000)` is a sendable message, and
+ * it matches nothing — so the tidier form burns ~1.5s of Worker CPU on it
+ * against this one's ~0.2ms. Keep one run variable.
  */
 function sanitizeBody(text: string): string {
-  return text.replace(/<\s*\/?\s*turn(\s[^>]*)?\s*>/gi, "");
+  return text.replace(/<(?=\s*(?:\/\s*)?turn(?![\w.:-]))/gi, "&lt;");
 }
 
 /** Convert a Slack message ts (`"1719331800.123456"`) to an ISO-8601 instant. */
@@ -60,8 +84,8 @@ export function slackTsToIso(ts: string): string {
 
 /**
  * Project a {@link TurnContext} into the authoritative `<turn>` wrapper.
- * Attributes are escaped; the body is sanitized so it cannot spoof a wrapper of
- * its own.
+ * Attributes are escaped, and so is any wrapper lookalike in the body — the
+ * rendered text therefore carries exactly one `<turn>` element, the gate's.
  */
 export function renderTurn(text: string, ctx: TurnContext): string {
   return (
@@ -76,8 +100,8 @@ export function renderTurn(text: string, ctx: TurnContext): string {
 /**
  * The Slack user id of a turn's author, read back off a wrapper this
  * gate rendered — or null for text that does not open with one. Only the
- * leading wrapper counts: the body is sanitized of lookalikes, so it is the
- * gate's own.
+ * leading wrapper counts, and {@link sanitizeBody} escapes every lookalike the
+ * body could contribute, so the one this reads is the gate's own.
  */
 export function turnAuthorId(text: string): string | null {
   const m = /^<turn\b[^>]*\sid="([^"]*)"/.exec(text);
