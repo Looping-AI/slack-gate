@@ -100,7 +100,7 @@ npx da-keys --kid builtin-1
 
 Set the printed key as `A2A_SIGNING_KEY` the same way. Keep the two keys
 separate: one signs the gate's tokens, the other the built-ins' callbacks.
-`GATEKEEPER_ORIGINS` in `wrangler.jsonc` must name the Worker's public origin —
+`GATE_ORIGINS` in `wrangler.jsonc` must name the Worker's public origin —
 the origin of `routes` — or the built-ins refuse every dispatch.
 
 ### 7. Deploy

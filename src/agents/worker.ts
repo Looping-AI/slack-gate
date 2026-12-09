@@ -66,7 +66,7 @@ const hostManifest: AgentManifest = {
 /**
  * Mount a built-in, refusing any caller the gate did not mint for it.
  *
- * Core already refuses a token another gate signed (`GATEKEEPER_ORIGINS`)
+ * Core already refuses a token another gate signed (`GATE_ORIGINS`)
  * or one minted for another tenant. What it cannot know is that *this*
  * gate also mints for remote agents — and a remote row registered against
  * this origin, with tenant `admin`, would carry a valid token here. Its
@@ -108,7 +108,15 @@ export const agentsWorker = createA2AWorker<Env>({
     builtin("onboarding", onboardingManifest, (env) => env.OnboardingHost)
   ],
   rpcPath: AGENTS_RPC_PATH,
-  jwksPath: AGENTS_JWKS_PATH
+  jwksPath: AGENTS_JWKS_PATH,
+  // Where core reads its two secrets off our `env`. These are core's own
+  // default names, so the hook is the mapping written out rather than relied
+  // on: this is the one place a binding rename on either side has to meet, and
+  // it fails to compile here instead of as a parse error on the first request.
+  secrets: (env) => ({
+    signingKey: env.A2A_SIGNING_KEY,
+    gateOrigins: env.GATE_ORIGINS
+  })
 });
 
 /**

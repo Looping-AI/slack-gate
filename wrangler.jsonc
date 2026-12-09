@@ -128,20 +128,25 @@
     // from this gate and no other. Must equal the origin of `routes`
     // above, which is what `public_url` pins as the JWT issuer.
     //
-    // Spelled `GATEKEEPER_` because `@dynamicagents/agents-core` reads this
-    // exact name, so it is core's to rename, not ours.
-    "GATEKEEPER_ORIGINS": "https://slack.loopingai.org"
+    // Renamed from `GATEKEEPER_ORIGINS` with core 0.23.0, which reads this
+    // name. Safe to rename in one step because it is a `var`, not a secret:
+    // its value lives here and ships with the deploy, so the old name is
+    // gone and the new one present in the same version. `src/agents/worker.ts`
+    // names it again in core's `secrets` hook, which is where this binding is
+    // mapped for the mount.
+    "GATE_ORIGINS": "https://slack.loopingai.org"
   },
   "secrets": {
     "required": [
       "SLACK_BOT_TOKEN",
       "SLACK_SIGNING_SECRET",
-      // Also still `GATEKEEPER_`, but for a different reason: Cloudflare
-      // secrets are write-only, so renaming the binding cannot carry the
-      // stored key over. It would mean minting a new one, which rotates the
-      // gate's signing identity and breaks every remote agent still holding
-      // the cached JWKS. Worth doing as its own deliberate rotation, not as
-      // part of a terminology rename.
+      // The one name the gate rename did not reach, and the only one left.
+      // It is slack-gate's own, not core's, so upstream's clean break did not
+      // touch it — and Cloudflare secrets are write-only, so renaming the
+      // binding cannot carry the stored key over. It would mean minting a new
+      // one, which rotates the gate's signing identity and breaks every remote
+      // agent still holding the cached JWKS. That is a deliberate rotation with
+      // its own rollout, not part of a terminology rename.
       "GATEKEEPER_JWT_PRIVATE_KEY",
       // The built-in tenants' own Ed25519 key (`npx da-keys`): signs their
       // card and every push callback. Separate from the gate's token

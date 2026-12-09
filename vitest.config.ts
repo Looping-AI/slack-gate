@@ -23,7 +23,7 @@ process.env.A2A_SIGNING_KEY ??= JSON.stringify(TEST_AGENT_PRIVATE_JWK);
 
 // Every origin a spec pins as `public_url`. Core's edge accepts a gate
 // token only from these, and `wrangler.jsonc` names the production one.
-const TEST_GATEKEEPER_ORIGINS = JSON.stringify([
+const TEST_GATE_ORIGINS = JSON.stringify([
   "https://example.com",
   "https://gw.example.com",
   "https://gate.test"
@@ -53,7 +53,7 @@ export default defineConfig({
       miniflare: {
         bindings: {
           TEST_MIGRATIONS: migrations,
-          GATEKEEPER_ORIGINS: TEST_GATEKEEPER_ORIGINS
+          GATE_ORIGINS: TEST_GATE_ORIGINS
         },
         // The step-agent bindings, pointed at the scripted classes. The real
         // hosts and workflows reach them by these binding names, so nothing

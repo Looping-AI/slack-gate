@@ -2,7 +2,7 @@ import { SignJWT, importJWK, type JWK } from "jose";
 import { env } from "cloudflare:workers";
 import {
   A2A_JWS_ALG,
-  gatekeeperTokenClaims,
+  gateTokenClaims,
   jwksUrl,
   type RemoteIdentity
 } from "@dynamicagents/g2a-protocol";
@@ -120,7 +120,7 @@ export async function signGateToken(args: SignGateTokenArgs): Promise<string> {
     // The claim keys are spelled by the package that owns them rather than
     // here, so the shape the remote parses and the shape this builds cannot
     // drift apart field by field.
-    new SignJWT(gatekeeperTokenClaims(args.identity, args.tenant))
+    new SignJWT(gateTokenClaims(args.identity, args.tenant))
       // jku (RFC 7515 §4.1.2): the URL of our public JWKS, embedded in the token so
       // remote agents can locate the verification key without separate configuration.
       .setProtectedHeader({

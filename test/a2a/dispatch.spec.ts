@@ -53,10 +53,7 @@ import { useStorageReset } from "../helpers/storage";
 import { choiceForm } from "../helpers/hitl";
 import { REACTION_SYNC_EVENT } from "@/workflows/reaction-helpers";
 import { verifiedCaller } from "@dynamicagents/agents-core/a2a";
-import type {
-  GatekeeperIdentity,
-  RemoteIdentity
-} from "@dynamicagents/g2a-protocol";
+import type { GateIdentity, RemoteIdentity } from "@dynamicagents/g2a-protocol";
 import { adminIdentity, onboardingIdentity } from "@/agents/identity";
 
 useStorageReset();
@@ -67,7 +64,7 @@ useStorageReset();
  * through core's own composer so this spec cannot drift from the way core spells
  * it.
  */
-const scopeOf = (identity: GatekeeperIdentity): string =>
+const scopeOf = (identity: GateIdentity): string =>
   verifiedCaller("https://gate.test", identity).scope;
 
 const user = (slackUserId: string): UserAuthContext => ({

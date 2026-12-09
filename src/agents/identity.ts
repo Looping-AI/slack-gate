@@ -1,7 +1,4 @@
-import type {
-  GatekeeperIdentity,
-  RemoteIdentity
-} from "@dynamicagents/g2a-protocol";
+import type { GateIdentity, RemoteIdentity } from "@dynamicagents/g2a-protocol";
 
 /**
  * The identity the gate mints for a built-in tenant, and the one place its
@@ -96,7 +93,7 @@ export function onboardingChannelOf(key: string | undefined): string | null {
 /** Whether a verified identity is one the gate minted for `tenant`. */
 export function isBuiltinIdentity(
   tenant: BuiltinTenant,
-  identity: GatekeeperIdentity
+  identity: GateIdentity
 ): boolean {
   if (identity.kind !== BUILTIN_KIND) return false;
   return tenant === "admin"
