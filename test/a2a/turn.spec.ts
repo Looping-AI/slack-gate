@@ -112,6 +112,23 @@ describe("renderTurn", () => {
       expect(bodyOf(renderTurn(text, ctx))).toBe(text);
     }
   });
+
+  // A guard on the shape of the lookalike pattern rather than on speed for its
+  // own sake. Spelling the optional slash between two variable whitespace runs
+  // (`\s*\/?\s*`) gives the engine a fresh way to split every run, which is
+  // quadratic — and a lone `<` ahead of a long run of spaces matches nothing,
+  // so it pays that cost in full. Slack will carry a message that shape, so
+  // this is reachable, not theoretical. The quadratic form needs ~40s on the
+  // body below and the current one under a millisecond: the budget is loose by
+  // three orders of magnitude and still fails loudly if the second variable
+  // run comes back.
+  it("stays linear on a long whitespace run that matches nothing", () => {
+    const body = `<${" ".repeat(200_000)}`;
+    const started = performance.now();
+    const out = renderTurn(body, ctx);
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(bodyOf(out)).toBe(body);
+  });
 });
 
 describe("turnAuthorId", () => {

@@ -64,9 +64,17 @@ function escAttr(value: string): string {
  * (with optional `/`, and whitespace anywhere XML allows it) followed by `turn`
  * and then something that cannot continue an XML name — so `<turnip>` and
  * `<turn-of-phrase>` name other elements and are left alone, as is a bare `<`.
+ *
+ * The slash is spelled `(?:\/\s*)?` inside one leading `\s*`, rather than the
+ * tidier-looking `\s*\/?\s*`, to keep the whitespace unambiguous: two
+ * variable-length runs either side of an optional character give the engine a
+ * fresh split to try for every position in a run, which is quadratic. That is
+ * reachable from Slack — `"<" + " ".repeat(40_000)` is a sendable message, and
+ * it matches nothing — so the tidier form burns ~1.5s of Worker CPU on it
+ * against this one's ~0.2ms. Keep one run variable.
  */
 function sanitizeBody(text: string): string {
-  return text.replace(/<(?=\s*\/?\s*turn(?![\w.:-]))/gi, "&lt;");
+  return text.replace(/<(?=\s*(?:\/\s*)?turn(?![\w.:-]))/gi, "&lt;");
 }
 
 /** Convert a Slack message ts (`"1719331800.123456"`) to an ISO-8601 instant. */
