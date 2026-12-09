@@ -300,7 +300,7 @@ describe("fan-out limit", () => {
     // ...and one line in the thread for the humans, naming the limit and that
     // the rest were skipped.
     const noticesOf = (texts: string[]) =>
-      texts.filter((t) => t.includes("gatekeeper's limit"));
+      texts.filter((t) => t.includes("gate's limit"));
     const notice = noticesOf(posts)[0];
     expect(notice).toContain(`${seeded.length} agents`);
     expect(notice).toContain(`limit of ${MAX_WOKEN_AGENTS} per message`);
@@ -616,7 +616,7 @@ describe("stop reaction (cancel)", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("does not cancel on the gatekeeper's own 🛑 (self-reaction filter)", async () => {
+  it("does not cancel on the gate's own 🛑 (self-reaction filter)", async () => {
     // auth.test resolves the bot user id; a reaction by that same user is ours.
     stubSlack((method) =>
       method === "auth.test"
@@ -1319,7 +1319,7 @@ describe("public url discovery", () => {
     _resetPublicUrlCacheForTest();
   });
 
-  it("persists the gatekeeper public origin after a verified request", async () => {
+  it("persists the gate public origin after a verified request", async () => {
     _resetPublicUrlCacheForTest();
     const body = JSON.stringify({ type: "url_verification", challenge: "x" });
     const res = await post(body);

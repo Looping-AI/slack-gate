@@ -67,7 +67,7 @@ describe("MessageWorkflow — built-in agents", () => {
 
   /**
    * Record every Slack post, and route the built-ins' own calls back into the
-   * Worker — core fetches the gatekeeper's JWKS and posts its replies to
+   * Worker — core fetches the gate's JWKS and posts its replies to
    * `/a2a/notifications` over HTTP.
    */
   function captureSlack(
@@ -191,7 +191,7 @@ describe("MessageWorkflow — built-in agents", () => {
 
   it("onboarding's tools see the person behind the DM, not the channel", async () => {
     // The instance is named by its DM channel; who is asking comes from the
-    // gatekeeper's `<turn>` wrapper on the job. A registered person reads back
+    // gate's `<turn>` wrapper on the job. A registered person reads back
     // as registered — keyed off the channel, they would not be.
     await upsertSlackUser({ slackUserId: "U1", displayName: "Ada" });
     const calls = captureSlack();
@@ -248,7 +248,7 @@ describe("MessageWorkflow — built-in agents", () => {
       const [instance] = await introspector.get();
       await instance.waitForStatus("complete");
 
-      // Core parks the task on `ask_user`; the gatekeeper renders the prompt and
+      // Core parks the task on `ask_user`; the gate renders the prompt and
       // parks its own row.
       const token = await buildDispatchId(eventId, {
         name: ADMIN_AGENT_NAME,
@@ -325,7 +325,7 @@ describe("MessageWorkflow — built-in agents", () => {
       await instance.waitForStatus("complete");
 
       // The step fails, core's workflow retries it once, then the task fails
-      // with the gatekeeper's own `copy.failed` — delivered like any reply.
+      // with the gate's own `copy.failed` — delivered like any reply.
       await eventually(() => calls.length >= 1, 40_000);
       expect(calls.map((c) => c.text)).not.toContain(
         AGENT_UNREACHABLE_BASE_TEXT
@@ -614,7 +614,7 @@ describe("MessageWorkflow — remote custom agents", () => {
       `INSERT OR IGNORE INTO agent_channels (channel_id, agent_name)
        VALUES ('${REMOTE_CHANNEL}', '${AGENT_NAME}')`
     ).run();
-    await setPublicUrl("https://gatekeeper.test");
+    await setPublicUrl("https://gate.test");
     await setAllowedRemoteAgentDomains(["remote.example.com"]);
   });
 

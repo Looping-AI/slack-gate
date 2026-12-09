@@ -4,7 +4,7 @@ import type { ContextConfig } from "agents/context";
 import type { LanguageModel, ToolSet } from "ai";
 import { verifyRemoteAgentEndpoint } from "@/a2a/card-verify";
 import { InvalidEndpointError, originOf } from "@/a2a/endpoint";
-import { signGatekeeperToken } from "@/auth/agent-outbound";
+import { signGateToken } from "@/auth/agent-outbound";
 import {
   getAllowedRemoteAgentDomains,
   getPublicUrl
@@ -106,11 +106,11 @@ export class AdminStepAgent extends StepAgent<Env> {
 }
 
 /**
- * The card verifier, bound to this gatekeeper's signing identity: reading a
+ * The card verifier, bound to this gate's signing identity: reading a
  * tenant's card is an authenticated call, so it signs as the admin doing the
  * registering.
  *
- * It refuses an endpoint on this gatekeeper's own origin. The built-in tenants
+ * It refuses an endpoint on this gate's own origin. The built-in tenants
  * live there, and an agent registered against them would be a way to put the
  * admin's tools in a channel that is not the admin channel.
  */
@@ -122,14 +122,14 @@ function endpointVerifier(): EndpointVerifier {
     const issuer = await getPublicUrl();
     if (!issuer) {
       throw new Error(
-        "Gatekeeper public URL has not been discovered yet. " +
+        "Gate public URL has not been discovered yet. " +
           "Ensure the worker has received at least one Slack event " +
           "before registering remote agents."
       );
     }
     if (URL.canParse(url) && originOf(url) === originOf(issuer)) {
       throw new InvalidEndpointError(
-        "that is this gatekeeper's own address — its built-in agents cannot be registered as custom agents"
+        "that is this gate's own address — its built-in agents cannot be registered as custom agents"
       );
     }
     return verifyRemoteAgentEndpoint({
@@ -137,14 +137,14 @@ function endpointVerifier(): EndpointVerifier {
       tenantId,
       allowedDomains,
       authToken: (audience, tenant) =>
-        signGatekeeperToken({
+        signGateToken({
           audience,
           issuer,
           tenant,
           // Registration has no agent row yet, so the caller is the admin
           // doing the registering — under a key of its own, deliberately not
           // the admin's (`isAdminKey` rejects this one). The verifier already
-          // refuses this gatekeeper's own origin, so a card-fetch token cannot
+          // refuses this gate's own origin, so a card-fetch token cannot
           // be aimed at our tenants; this is the second reason it cannot.
           identity: {
             key: "admin:registration",

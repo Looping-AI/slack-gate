@@ -2,9 +2,9 @@ import { TaskHost } from "@dynamicagents/agents-core/task";
 import { copy } from "../copy";
 
 /**
- * The admin tenant's task host: it owns each A2A task the gatekeeper hands the
+ * The admin tenant's task host: it owns each A2A task the gate hands the
  * admin, and `AdminWorkflow` runs it. One instance, named by the caller scope
- * core composes from this gatekeeper's origin and the identity key dispatch
+ * core composes from this gate's origin and the identity key dispatch
  * mints (`{origin}#admin`).
  */
 export class AdminHost extends TaskHost<Env> {

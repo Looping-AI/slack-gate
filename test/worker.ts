@@ -12,7 +12,7 @@ import { AdminStepAgent } from "@/agents/admin/agent";
 import { OnboardingStepAgent } from "@/agents/onboarding/agent";
 
 /**
- * The Worker the suite runs: the gatekeeper's own, plus its built-in step
+ * The Worker the suite runs: the gate's own, plus its built-in step
  * agents on a scripted model.
  *
  * Workers AI has no local mode, so a built-in's real `getModel()` cannot finish
@@ -28,7 +28,7 @@ export { default } from "@/server";
 /** What a scripted built-in says when nothing in its script claims the turn. */
 export const SCRIPTED_REPLY = "stubbed agent reply";
 
-/** The turn's words, less the gatekeeper's `<turn>` wrapper and any leading mentions. */
+/** The turn's words, less the gate's `<turn>` wrapper and any leading mentions. */
 function body(text: string): string {
   const inner = /^<turn\b[^>]*>([\s\S]*)<\/turn>$/.exec(text)?.[1] ?? text;
   return inner.replace(/^(\s*<@[A-Z0-9]+>)+\s*/, "").trim();

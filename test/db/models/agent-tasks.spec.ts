@@ -254,7 +254,7 @@ describe("agent-tasks model", () => {
 
   describe("getPendingAgentTasksWithDeadlinesByEventId", () => {
     it("pairs each non-terminal task with its own agent's leg budget", async () => {
-      // One agent on the gatekeeper default, one that was registered with its own.
+      // One agent on the gate default, one that was registered with its own.
       await registerAgent({
         name: "slowagent",
         kind: "remote",
@@ -354,7 +354,7 @@ describe("agent-tasks model", () => {
     });
 
     it("never reopens a terminal row", async () => {
-      // The invariant behind dropping late callbacks: once the gatekeeper has given
+      // The invariant behind dropping late callbacks: once the gate has given
       // up on a task, a reply arriving afterwards cannot resurrect it.
       await createAgentTask(input("cx-b"));
       await markAgentTaskCanceled("cx-b");

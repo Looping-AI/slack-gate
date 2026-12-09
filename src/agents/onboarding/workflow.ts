@@ -12,7 +12,7 @@ import { TASK_RECONCILE } from "@/config";
  * `OnboardingStepAgent`.
  *
  * The step takes joins, so the next message in the direct-message thread reaches
- * the open task rather than starting a second one beside it. The gatekeeper has
+ * the open task rather than starting a second one beside it. The gate has
  * sent joins since #143; this is the half that takes them.
  */
 export class OnboardingWorkflow extends TaskWorkflow<Env> {

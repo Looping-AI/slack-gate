@@ -450,7 +450,7 @@ describe("deliverTaskToSlack — a prompt tags whoever started the task", () => 
     async (_what, task, requestId) => {
       // What `startedBy` records for an edit or a delete: the user id on such a
       // turn is the authored message's author, not whoever acted, so the task is
-      // the gatekeeper's own doing and there is nobody on it to ask.
+      // the gate's own doing and there is nobody on it to ask.
       await createAgentTask({
         token: "tok-feed",
         taskId: "task-1",

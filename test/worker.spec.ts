@@ -200,7 +200,7 @@ describe("Worker routing", () => {
     });
   });
 
-  it("serves the gatekeeper public JWKS at /.well-known/jwks.json", async () => {
+  it("serves the gate public JWKS at /.well-known/jwks.json", async () => {
     const ctx = createExecutionContext();
     const res = await worker.fetch(
       new Request("http://localhost/.well-known/jwks.json"),
@@ -232,7 +232,7 @@ describe("Worker routing", () => {
       return res;
     }
 
-    it("serves the built-ins' card-signing key, not the gatekeeper's", async () => {
+    it("serves the built-ins' card-signing key, not the gate's", async () => {
       const res = await get(AGENTS_JWKS_PATH);
       expect(res.status).toBe(200);
       const { keys } = (await res.json()) as {
@@ -259,7 +259,7 @@ describe("Worker routing", () => {
       expect(card.signatures.length).toBeGreaterThan(0);
     });
 
-    it("refuses a JSON-RPC call that carries no gatekeeper token", async () => {
+    it("refuses a JSON-RPC call that carries no gate token", async () => {
       const res = await get(AGENTS_RPC_PATH, {
         method: "POST",
         headers: { "content-type": "application/json" },

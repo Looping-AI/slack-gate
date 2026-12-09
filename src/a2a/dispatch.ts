@@ -5,10 +5,7 @@ import {
 } from "@a2a-js/sdk";
 import type { UserAuthContext } from "@/auth";
 import { env } from "cloudflare:workers";
-import {
-  signGatekeeperToken,
-  type RemoteIdentity
-} from "@/auth/agent-outbound";
+import { signGateToken, type RemoteIdentity } from "@/auth/agent-outbound";
 import { getAgent, type AgentRow } from "@/db/models/agents";
 import {
   getAgentTaskByToken,
@@ -55,7 +52,7 @@ export interface DispatchAgentRef {
 
 /**
  * The routing facts that ride on the A2A `message.metadata`. Who/where/when is
- * carried in the turn *text* (the gatekeeper-applied `<turn>` wrapper), and no
+ * carried in the turn *text* (the gate-applied `<turn>` wrapper), and no
  * permission context ever crosses: the signed token is the only authority.
  *
  * Both facts travel, mirroring the registry: `agentKind` is *where* the agent
@@ -96,7 +93,7 @@ export interface DispatchPayload {
 }
 
 /**
- * Isolate-level memo of the gatekeeper's public origin (the JWT `iss` + `jku` host).
+ * Isolate-level memo of the gate's public origin (the JWT `iss` + `jku` host).
  * Written to D1 by the fetch isolate on first verified Slack request; the Workflow
  * isolate reads it once here and caches it for its lifetime. Resets on cold start
  * (redeploy / domain change), so a changed origin is picked up by the new isolate.
@@ -108,7 +105,7 @@ export function _resetIssuerCacheForTest(): void {
   cachedIssuer = null;
 }
 
-/** Read (and memoize) the gatekeeper issuer origin from D1. */
+/** Read (and memoize) the gate issuer origin from D1. */
 async function resolveIssuer(): Promise<string | null> {
   if (cachedIssuer !== null) return cachedIssuer;
   const issuer = await getPublicUrl();
@@ -160,7 +157,7 @@ export function buildAgentInstanceKey(
   return `${agent.kind}:${agent.name}`;
 }
 
-/** Canonical signed identity of the gatekeeper-agent instance calling remotely. */
+/** Canonical signed identity of the gate-agent instance calling remotely. */
 function buildRemoteIdentity(
   agent: Pick<DispatchAgentRef, "kind" | "name">
 ): RemoteIdentity {
@@ -192,7 +189,7 @@ function buildRemoteContextId(
  *
  * Two decisions, deliberately kept on two different fields:
  *
- *  - **`kind` decides built-in vs remote.** It is set by the gatekeeper when the
+ *  - **`kind` decides built-in vs remote.** It is set by the gate when the
  *    row is created and no admin can choose it.
  *  - **`tenantId` decides which built-in**, the same field that picks which
  *    agent at a remote endpoint, so one column means "which agent" on both
@@ -200,7 +197,7 @@ function buildRemoteContextId(
  *
  * The `kind` guard has to come first and has to stay on `kind`. Routing off
  * `tenantId` alone would let a **remote agent registered with `tenantId:
- * "admin"` be dispatched into this gatekeeper's own admin** — privilege
+ * "admin"` be dispatched into this gate's own admin** — privilege
  * escalation through a field an admin types. `dispatch.spec.ts` asserts that
  * directly, and the mounted tenants refuse any identity but a built-in's on
  * top of it (`src/agents/worker.ts`).
@@ -217,7 +214,7 @@ function isBuiltin(agent: Pick<AgentRow, "kind">): boolean {
  * anything but a DM for onboarding.
  *
  * The admin's identity no longer varies by channel, but the **check still has
- * to**: it is the second of the gatekeeper's three independent guards on the
+ * to**: it is the second of the gate's three independent guards on the
  * admin's tools (the router is the first, `isBuiltinIdentity` the third), and
  * the one that refuses a continuation or a cancel aimed at the admin from
  * somewhere that is not its channel. Returning `adminIdentity()` unconditionally
@@ -237,12 +234,12 @@ async function builtinIdentity(
   }
 }
 
-/** The gatekeeper's public origin, which every token and callback is minted against. */
+/** The gate's public origin, which every token and callback is minted against. */
 async function requireIssuer(): Promise<string> {
   const issuer = await resolveIssuer();
   if (!issuer) {
     throw new Error(
-      "Gatekeeper public URL has not been discovered yet. " +
+      "Gate public URL has not been discovered yet. " +
         "Ensure the worker has received at least one Slack event before dispatching to agents."
     );
   }
@@ -278,7 +275,7 @@ async function targetFor(
     transport = ((input: RequestInfo | URL, init?: RequestInit) =>
       agentsWorker(new Request(input, init), env)) as typeof fetch;
   }
-  const authToken = await signGatekeeperToken({
+  const authToken = await signGateToken({
     audience: audienceFor(endpoint),
     issuer,
     identity,
@@ -307,7 +304,7 @@ async function identityFor(
 }
 
 /**
- * The push-notification config handed to a remote agent: the gatekeeper's public
+ * The push-notification config handed to a remote agent: the gate's public
  * callback URL plus the per-task validation token it must echo back. v1.0
  * flattened v0.3's nested config into `TaskPushNotificationConfig`; `id` and
  * `taskId` are assigned by the agent when it registers the config, so they go
@@ -365,26 +362,26 @@ function protocolErrorText(
       break;
     case A2A_ERROR_CODE.UNSUPPORTED_OPERATION:
     case A2A_ERROR_CODE.METHOD_NOT_FOUND:
-      reason = `${who} doesn't support the message-send operation the gatekeeper uses.`;
+      reason = `${who} doesn't support the message-send operation the gate uses.`;
       break;
     case A2A_ERROR_CODE.PUSH_NOTIFICATION_NOT_SUPPORTED:
-      // Not a "try again later": the gatekeeper is push-only by construction, so
+      // Not a "try again later": the gate is push-only by construction, so
       // this agent cannot deliver a reply through it at all.
       reason =
-        `${who} doesn't support push notifications, which the gatekeeper ` +
-        `requires to deliver replies — it can't be used with the gatekeeper.`;
+        `${who} doesn't support push notifications, which the gate ` +
+        `requires to deliver replies — it can't be used with the gate.`;
       break;
     case A2A_ERROR_CODE.CONTENT_TYPE_NOT_SUPPORTED:
       reason = `${who} doesn't accept plain-text messages.`;
       break;
     case A2A_ERROR_CODE.EXTENSION_SUPPORT_REQUIRED:
-      reason = `${who} requires an A2A extension the gatekeeper doesn't implement.`;
+      reason = `${who} requires an A2A extension the gate doesn't implement.`;
       break;
     default:
       reason = `${who} rejected the request (A2A error ${code}).`;
   }
   return isBuiltin(agent)
-    ? `${reason} This is a gatekeeper bug — please check the error logs.`
+    ? `${reason} This is a gate bug — please check the error logs.`
     : `${reason} Please contact the agent developer.`;
 }
 
@@ -430,7 +427,7 @@ export async function dispatchToAgent(
   // push `token`. Stable across retries so re-delivery is idempotent.
   const dispatchId = await buildDispatchId(payload.eventId, agent);
 
-  // The gatekeeper owns provenance: who/where/when is inlined into the turn
+  // The gate owns provenance: who/where/when is inlined into the turn
   // text via the `<turn>` wrapper, once, identically for every agent.
   const text = renderTurn(payload.text, turnContextFromPayload(payload));
 
@@ -454,12 +451,12 @@ export async function dispatchToAgent(
       payload.threadTs
     ),
     // The signed token is the only authority — it names the calling
-    // gatekeeper-agent instance, not any Slack user.
+    // gate-agent instance, not any Slack user.
     metadata: { ...payload.metadata }
   });
 
   // Push-notification validation token = the same deterministic dispatch id. The
-  // agent echoes it on the callback so the gatekeeper correlates it to the pending
+  // agent echoes it on the callback so the gate correlates it to the pending
   // task (A2A §13.2); the webhook still verifies the agent's signature against
   // its pinned card key (that JWT is the real authenticator — this token is the
   // correlation/dedupe key, stable across retries so they collapse to one row).
@@ -540,7 +537,7 @@ export interface HitlSubmission {
 /**
  * Whether a parked task was successfully handed back to its agent. `failed`
  * covers every reason the continuation could not be delivered (agent gone, no
- * endpoint, or a non-accept). `detail` carries a gatekeeper-authored sentence when
+ * endpoint, or a non-accept). `detail` carries a gate-authored sentence when
  * the agent gave an actual A2A verdict, so the notice can say what went wrong
  * instead of guessing "unreachable"; it is absent when there is nothing more
  * specific to report.
@@ -549,7 +546,7 @@ type ContinuationOutcome =
   { kind: "resumed" } | { kind: "failed"; detail?: string };
 
 /**
- * Why a continuation could not be handed back, as a gatekeeper-authored sentence,
+ * Why a continuation could not be handed back, as a gate-authored sentence,
  * or `undefined` when the generic unreachable notice is the honest answer.
  *
  * `TASK_NOT_FOUND` is meaningful on this path and nowhere else: the agent is
@@ -773,7 +770,7 @@ export async function timeoutAgentTask(row: HitlFormRow): Promise<void> {
 /**
  * Ask an agent to cancel an in-flight task via the standard A2A `tasks/cancel`,
  * called the way {@link dispatchToAgent} calls it (see {@link targetFor}). The
- * response is authoritative — the gatekeeper reconciles from it and expects no
+ * response is authoritative — the gate reconciles from it and expects no
  * push callback afterwards.
  *
  * `channelId` is the channel the task was dispatched in, which is what names a

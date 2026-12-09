@@ -23,7 +23,7 @@ export class TaskDeliveryValidationError extends Error {}
 
 /**
  * What the user sees when an agent ends a turn in a failure state (`failed` or
- * `rejected`). The marker is gatekeeper-authored and prefixed; `text`, when present,
+ * `rejected`). The marker is gate-authored and prefixed; `text`, when present,
  * is the agent's own already-sanitized message.
  *
  * A2A v1.0 has no structured task-level error — `TaskStatus` is only
@@ -75,14 +75,14 @@ export async function deliverTaskToSlack(
     const updateId = snapshot.statusMessage?.messageId;
     if (!updateId) {
       throw new TaskDeliveryValidationError(
-        "non-terminal task updates must include a status.message.messageId; the gatekeeper uses this to deduplicate at-least-once delivery"
+        "non-terminal task updates must include a status.message.messageId; the gate uses this to deduplicate at-least-once delivery"
       );
     }
 
     // Claimed once per update, and only on a row that works: a parked row's
     // agent is idle, so an update arriving then is a progress line from before
     // the park, and what wakes a parked task (an answer, a joined message, an
-    // expiry) un-parks it as the gatekeeper sends it. A redelivery repeats
+    // expiry) un-parks it as the gate sends it. A redelivery repeats
     // nothing, the park least of all: it would stop the clock of a task an
     // answer or a join has since resumed. The park goes before the post, so a
     // post that fails and is retried still leaves the task parked.

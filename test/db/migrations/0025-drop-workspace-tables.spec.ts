@@ -137,11 +137,11 @@ describe("0025 — drop the workspace tables", () => {
 
   it("keeps the config, keyed by key alone", async () => {
     await exec(
-      "INSERT INTO workspace_configs (workspace_id, key, value) VALUES (0, 'public_url', 'https://gatekeeper.test')"
+      "INSERT INTO workspace_configs (workspace_id, key, value) VALUES (0, 'public_url', 'https://gate.test')"
     );
     await applyPendingMigrations();
 
-    expect(await getConfig("public_url")).toBe("https://gatekeeper.test");
+    expect(await getConfig("public_url")).toBe("https://gate.test");
     expect(await columns("workspace_configs")).toEqual([
       "key",
       "value",
@@ -149,8 +149,8 @@ describe("0025 — drop the workspace tables", () => {
       "updated_at"
     ]);
     // The upsert's conflict target is the new key, so a second write updates.
-    await setConfig("public_url", "https://gatekeeper.example");
-    expect(await getConfig("public_url")).toBe("https://gatekeeper.example");
+    await setConfig("public_url", "https://gate.example");
+    expect(await getConfig("public_url")).toBe("https://gate.example");
   });
 
   it("leaves no workspace table, column or index, and no scratch table", async () => {

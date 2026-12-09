@@ -105,7 +105,7 @@ export const HITL_REQUEST_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * How long an agent has to finish **one processing leg** — from the moment it is
- * handed the turn to the moment it delivers — before the gatekeeper cancels the task
+ * handed the turn to the moment it delivers — before the gate cancels the task
  * itself and tells the user. The 🛑 stop reaction lives for exactly this long, so
  * the human keeps a working stop control for the whole run.
  *

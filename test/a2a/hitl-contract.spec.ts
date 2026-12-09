@@ -29,7 +29,7 @@ import { messageViolations, viewViolations } from "../helpers/slack-limits";
  * `@dynamicagents/g2a-protocol` declares these shapes as **types only**: it holds
  * no runtime and no validator, because a validator there would be behaviour and
  * a dependency. So each side validates with the schema library it already
- * carries, and the gatekeeper's zod schema for a request is a hand-written
+ * carries, and the gate's zod schema for a request is a hand-written
  * restatement of a contract nothing compares it against. This file is that
  * comparison.
  *
@@ -42,7 +42,7 @@ import { messageViolations, viewViolations } from "../helpers/slack-limits";
  * **What this catches and what it does not.** A field renamed, removed, or
  * retyped upstream fails these — assignability breaks in one direction or the
  * other. A field *added* upstream does not: an optional property is assignable
- * both ways, so a request carrying a new field parses fine and the gatekeeper
+ * both ways, so a request carrying a new field parses fine and the gate
  * ignores it, which is the behaviour you want from a reader anyway. And the core
  * it compares against is whichever one is installed, so it reports on that
  * version and no other: nothing here substitutes for reading a protocol or core
@@ -56,7 +56,7 @@ function sent(parts: Part[], role: Role = Role.ROLE_AGENT): Message {
 
 /**
  * The status message a core agent asks with, built by core's own encoder: the
- * questions as data, for the gatekeeper, and as the form text beside it, for a
+ * questions as data, for the gate, and as the form text beside it, for a
  * client that renders none of it.
  *
  * `status` is optional only because the SDK's types are generated from the
@@ -96,7 +96,7 @@ function questionOf(kind: HitlQuestion["kind"], id: string): HitlQuestion {
   }
 }
 
-describe("the gatekeeper's half of the contract", () => {
+describe("the gate's half of the contract", () => {
   it("accepts everything a conformant peer can send", () => {
     // Checked by `tsc -p test/tsconfig.json` and invisible to vitest, which
     // transpiles specs without typechecking them — so this passes a green
@@ -115,7 +115,7 @@ describe("the gatekeeper's half of the contract", () => {
       q2: { text: "forms" }
     };
     // Read by core's `readHumanReply` rather than by a reader of our own: this
-    // direction is one the gatekeeper only ever writes, so the only reader worth
+    // direction is one the gate only ever writes, so the only reader worth
     // asserting against is the one that will actually run.
     const reply = readHumanReply(
       sent(
@@ -220,7 +220,7 @@ describe("what core actually sends", () => {
     ]
   };
 
-  it("asks from `working`, on an update this gatekeeper can deduplicate", () => {
+  it("asks from `working`, on an update this gate can deduplicate", () => {
     const status = buildAskingTask("t1", "ctx-1", core).status;
     // The state is not the trigger: core asks mid-turn and only goes
     // `input-required` once it is idle with nothing but open questions left.

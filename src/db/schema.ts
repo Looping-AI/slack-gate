@@ -70,15 +70,15 @@ export const agents = sqliteTable(
     // own core tenants, dispatched in-process to its mounted A2A endpoint;
     // `remote` over HTTP at `a2aEndpoint`.
     // *Which* agent it is — including which built-in — is `tenantId`, on both
-    // paths. The gatekeeper sets this itself; no admin chooses it, which is what
+    // paths. The gate sets this itself; no admin chooses it, which is what
     // keeps a registered agent from claiming to be in-process.
     kind: text("kind", { enum: ["local", "remote"] }).notNull(),
     displayName: text("display_name"),
-    // Optional gatekeeper-hosted, admin-generated avatar URL (never from the AgentCard).
+    // Optional gate-hosted, admin-generated avatar URL (never from the AgentCard).
     iconUrl: text("icon_url"),
     // Always set: custom agents carry a real HTTP endpoint; built-ins use an
     // `http://{name}.local` sentinel, because their endpoint is derived from the
-    // gatekeeper's own public URL at dispatch. Whether an agent is local is
+    // gate's own public URL at dispatch. Whether an agent is local is
     // decided by `kind`, not by this value.
     a2aEndpoint: text("a2a_endpoint").notNull(),
     // Which agent at that location. One origin serves many agents over a single
@@ -152,7 +152,7 @@ export const agentChannels = sqliteTable(
  * column is NOT NULL — every row answers "who asked for this?", and these are
  * the two ways the answer is nobody:
  *
- * - {@link STARTED_BY_PROCESS}: the gatekeeper itself fed the turn in. A feed
+ * - {@link STARTED_BY_PROCESS}: the gate itself fed the turn in. A feed
  *   turn for an edited or deleted message carries the *authored* message's user
  *   rather than the actor's, so there is no one on it who asked for the work.
  * - {@link STARTED_BY_UNKNOWN}: nobody was recorded. What migration 0023's
@@ -171,7 +171,7 @@ export const STARTED_BY_UNKNOWN = "unknown";
 
 /**
  * Pending agent tasks — the correlation store for async A2A push
- * notifications. When the gatekeeper dispatches to a remote (custom) agent it no
+ * notifications. When the gate dispatches to a remote (custom) agent it no
  * longer blocks for the reply: it sends a per-dispatch validation `token` in the
  * A2A `pushNotificationConfig`, the remote returns a Task immediately, and later
  * POSTs Tasks back to `/a2a/notifications` — one or more intermediate progress
@@ -181,7 +181,7 @@ export const STARTED_BY_UNKNOWN = "unknown";
  * delivery time via `agentRenderIdentity` (the agent row, plus the admin's own
  * overrides), never carried over from dispatch.
  *
- * Keyed by the gatekeeper-generated `token` (the value the remote echoes back).
+ * Keyed by the gate-generated `token` (the value the remote echoes back).
  * The row stays `pending` across intermediate updates and is marked `completed`
  * only by the terminal callback (which then clears the 🛑); rows are swept in the
  * maintenance workflow.
@@ -189,7 +189,7 @@ export const STARTED_BY_UNKNOWN = "unknown";
 export const agentTasks = sqliteTable(
   "agent_tasks",
   {
-    // Gatekeeper-generated per-dispatch push-notification validation token (PK) —
+    // Gate-generated per-dispatch push-notification validation token (PK) —
     // the value the remote echoes back so we can correlate the callback.
     token: text("token").primaryKey(),
     // Remote-assigned A2A Task id captured from the accept response (null until
@@ -216,7 +216,7 @@ export const agentTasks = sqliteTable(
     // `requestBlocks` in `src/slack/hitl/render.ts`).
     //
     // It comes from the signature-verified Slack envelope and from nowhere else,
-    // never from the agent's own HITL form — so the line the gatekeeper writes in
+    // never from the agent's own HITL form — so the line the gate writes in
     // its own voice names somebody the agent did not choose. It is written once,
     // at dispatch, so a task continued by somebody else still mentions the person
     // who started it.
@@ -240,7 +240,7 @@ export const agentTasks = sqliteTable(
     // is a safe no-op until `resumeFromInput` flips it back to `pending`.
     // `canceled` is the other terminal state: a stop was issued and honored to the
     // ledger's satisfaction. One value for both triggers — a human's 🛑 and the
-    // gatekeeper's own processing-deadline cancel are the same event here; *which*
+    // gate's own processing-deadline cancel are the same event here; *which*
     // fired is recorded in the `[cancel] canceling task` log line, since the
     // actor is not stored.
     status: text("status", {
@@ -252,7 +252,7 @@ export const agentTasks = sqliteTable(
     // returned its taskId. The dispatch honors it the moment the taskId is known
     // (or skips the send entirely if seen first). 0/1.
     cancelRequested: integer("cancel_requested").notNull().default(0),
-    // Last gatekeeper-controlled reason a callback was rejected (auth/malformed),
+    // Last gate-controlled reason a callback was rejected (auth/malformed),
     // captured for the reaction backstop to surface. Never holds remote payload.
     lastError: text("last_error"),
     // Comma-delimited list of intermediate-update `messageId`s already received
@@ -361,7 +361,7 @@ export const hitlForms = sqliteTable(
  * Keyed by `key` alone: there is one deployment, bound to one Slack workspace,
  * so there is one value per key. The name is that Slack workspace's, the only
  * sense of "workspace" left here. Migration 0025 rebuilt the table from the
- * `(workspace_id, key)` it had while the gatekeeper partitioned itself into
+ * `(workspace_id, key)` it had while the gate partitioned itself into
  * workspaces of its own.
  *
  * System keys (written only by internal code) are exported from

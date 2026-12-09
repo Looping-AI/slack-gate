@@ -1,4 +1,4 @@
--- Collapse the two workspaces into the one scope the gatekeeper now has.
+-- Collapse the two workspaces into the one scope the gate now has.
 --
 -- Data only: no table, column or index changes. That is deliberate and it is
 -- what makes this migration safe to apply over the running Worker, which the

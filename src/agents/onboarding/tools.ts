@@ -82,7 +82,7 @@ export async function directoryHealth(
   return {
     registered,
     enabledAgentCount,
-    // Whether the caller administers the agents, and whether the gatekeeper has
+    // Whether the caller administers the agents, and whether the gate has
     // resolved the channel that decides it — the two things worth being able to
     // read back from a DM.
     administersAgents: deps.ctx.isOrgAdmin,

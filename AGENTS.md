@@ -1,6 +1,6 @@
 # AGENTS.md — working in `slack-gate`
 
-Looping AI's Slack gate: the Slack-anchored gatekeeper that `slack.loopingai.org`
+Looping AI's Slack-anchored gate, which `slack.loopingai.org`
 runs from `main`. Its Worker is named `slack-gate`, like the repository. It is not a template,
 and it is built on the Dynamic Agents framework, which is developed in
 [`dev-gates`](https://github.com/dynamicagents/dev-gates) and
@@ -11,7 +11,7 @@ and it is built on the Dynamic Agents framework, which is developed in
 It hosts its built-in agents — admin and onboarding — on
 `@dynamicagents/agents-core`, as core tenants in its own Worker. It still **calls
 them through core's A2A edge exactly as it calls a remote agent**: the same
-gatekeeper token, the same push callback to `/a2a/notifications`, only handed
+gate token, the same push callback to `/a2a/notifications`, only handed
 over in-process. So
 `@dynamicagents/g2a-protocol` stays the one coupling on the wire, built-in or remote.
 

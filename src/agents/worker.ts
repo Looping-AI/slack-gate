@@ -11,10 +11,10 @@ import { manifest as onboardingManifest } from "./onboarding/manifest";
 import { isBuiltinIdentity, type BuiltinTenant } from "./identity";
 
 /**
- * Where the built-in tenants answer, on this gatekeeper's own origin.
+ * Where the built-in tenants answer, on this gate's own origin.
  *
  * Under `/agents/` rather than core's defaults, because both defaults are taken
- * here: `/.well-known/jwks.json` is the gatekeeper's own token key, and `/a2a/…`
+ * here: `/.well-known/jwks.json` is the gate's own token key, and `/a2a/…`
  * is where agents call back. Dispatch derives a built-in's endpoint from
  * {@link AGENTS_RPC_PATH} rather than reading it off the registry.
  */
@@ -52,10 +52,10 @@ export function builtinPublicJwk(env: Env): JWK & { kid: string } {
 const hostManifest: AgentManifest = {
   name: "slack-gate",
   description:
-    "The Dynamic Agents gatekeeper's built-in agents. Call GetExtendedAgentCard " +
+    "The Dynamic Agents gate's built-in agents. Call GetExtendedAgentCard " +
     "with a tenant id for an agent's own card. Tenants: `admin` (the agent " +
     "registry), `onboarding` (the direct-message concierge). They accept tokens " +
-    "minted by this gatekeeper for them, and no other.",
+    "minted by this gate for them, and no other.",
   version: "1.0.0",
   capabilities: { streaming: false, pushNotifications: true, extensions: [] },
   defaultInputModes: ["text/plain"],
@@ -64,18 +64,18 @@ const hostManifest: AgentManifest = {
 };
 
 /**
- * Mount a built-in, refusing any caller the gatekeeper did not mint for it.
+ * Mount a built-in, refusing any caller the gate did not mint for it.
  *
- * Core already refuses a token another gatekeeper signed (`GATEKEEPER_ORIGINS`)
+ * Core already refuses a token another gate signed (`GATE_ORIGINS`)
  * or one minted for another tenant. What it cannot know is that *this*
- * gatekeeper also mints for remote agents — and a remote row registered against
+ * gate also mints for remote agents — and a remote row registered against
  * this origin, with tenant `admin`, would carry a valid token here. Its
  * identity says `kind: "remote"`, so this is where it stops.
  *
  * Reading `caller.identity` is right even though core stopped routing by it: the
- * question here is what *this* gatekeeper minted the token for, and the claim is
+ * question here is what *this* gate minted the token for, and the claim is
  * the only thing that records that. `caller.issuer` has already been verified to
- * be this origin, so the claim is this gatekeeper's own writing.
+ * be this origin, so the claim is this gate's own writing.
  */
 function builtin<TAgent extends TaskAgent & Rpc.DurableObjectBranded>(
   tenant: BuiltinTenant,
@@ -88,7 +88,7 @@ function builtin<TAgent extends TaskAgent & Rpc.DurableObjectBranded>(
     resolveAgent(env, caller) {
       if (!isBuiltinIdentity(tenant, caller.identity)) {
         throw new Error(
-          `the ${tenant} tenant accepts only the gatekeeper's own ${tenant} identity`
+          `the ${tenant} tenant accepts only the gate's own ${tenant} identity`
         );
       }
       return mounted.resolveAgent(env, caller);
@@ -108,7 +108,15 @@ export const agentsWorker = createA2AWorker<Env>({
     builtin("onboarding", onboardingManifest, (env) => env.OnboardingHost)
   ],
   rpcPath: AGENTS_RPC_PATH,
-  jwksPath: AGENTS_JWKS_PATH
+  jwksPath: AGENTS_JWKS_PATH,
+  // Where core reads its two secrets off our `env`. These are core's own
+  // default names, so the hook is the mapping written out rather than relied
+  // on: this is the one place a binding rename on either side has to meet, and
+  // it fails to compile here instead of as a parse error on the first request.
+  secrets: (env) => ({
+    signingKey: env.A2A_SIGNING_KEY,
+    gateOrigins: env.GATE_ORIGINS
+  })
 });
 
 /**

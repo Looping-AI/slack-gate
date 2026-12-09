@@ -1,16 +1,13 @@
-import type {
-  GatekeeperIdentity,
-  RemoteIdentity
-} from "@dynamicagents/g2a-protocol";
+import type { GateIdentity, RemoteIdentity } from "@dynamicagents/g2a-protocol";
 
 /**
- * The identity the gatekeeper mints for a built-in tenant, and the one place its
+ * The identity the gate mints for a built-in tenant, and the one place its
  * format is written.
  *
  * Core names every object a task touches — the task host, the step agent — by
  * the caller's *scope*, which composes the verified `iss` origin with this key
  * (`https://slack.loopingai.org#admin`). The key is still the grain of a
- * built-in's memory, since one gatekeeper signs for all of them: there is one
+ * built-in's memory, since one gate signs for all of them: there is one
  * admin, and onboarding keeps one instance per direct-message channel, named by
  * the channel because a cancel or an answered question knows the channel and
  * nothing about the person. Changing a shape below re-keys that tenant and its
@@ -19,7 +16,7 @@ import type {
  *
  * `kind: "local"` is what separates a built-in's token from a remote agent's.
  * The mounted tenants accept nothing else (see `./worker.ts`), so a remote row
- * pointed at this gatekeeper's own endpoint cannot reach the admin's tools.
+ * pointed at this gate's own endpoint cannot reach the admin's tools.
  */
 export const BUILTIN_KIND = "local";
 
@@ -64,7 +61,7 @@ const SCOPE_SEPARATOR = "#";
  * exports no splitter for it, so it is spelled here — the one `#` this repo
  * knows about, in the file that already owns this format. It does not belong in
  * `@dynamicagents/g2a-protocol`: the scope is core's composition, not anything
- * the wire carries, and the gatekeeper is the only other side that reads it.
+ * the wire carries, and the gate is the only other side that reads it.
  *
  * A name with no separator is returned whole, leaving the shape checks below as
  * the single place a name is judged.
@@ -93,10 +90,10 @@ export function onboardingChannelOf(key: string | undefined): string | null {
   return m ? m[1] : null;
 }
 
-/** Whether a verified identity is one the gatekeeper minted for `tenant`. */
+/** Whether a verified identity is one the gate minted for `tenant`. */
 export function isBuiltinIdentity(
   tenant: BuiltinTenant,
-  identity: GatekeeperIdentity
+  identity: GateIdentity
 ): boolean {
   if (identity.kind !== BUILTIN_KIND) return false;
   return tenant === "admin"

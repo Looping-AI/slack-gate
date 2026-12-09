@@ -57,7 +57,7 @@ export class OnboardingStepAgent extends StepAgent<Env> {
     return {
       ...super.getTools(),
       ...buildOnboardingTools({
-        // The person, from the `<turn>` wrapper the gatekeeper put on the job
+        // The person, from the `<turn>` wrapper the gate put on the job
         // this turn runs — read when a tool runs, which is inside the turn.
         caller: async () => {
           const author = turnAuthorId(this.turnStepJob()?.input ?? "");

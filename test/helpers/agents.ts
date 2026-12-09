@@ -4,8 +4,8 @@ import { exports } from "cloudflare:workers";
 /**
  * Driving the built-in agents end to end.
  *
- * A built-in is a core tenant on this Worker, and core talks to the gatekeeper
- * over HTTP like any remote agent would: its edge fetches the gatekeeper's
+ * A built-in is a core tenant on this Worker, and core talks to the gate
+ * over HTTP like any remote agent would: its edge fetches the gate's
  * JWKS to verify a dispatch, and its task host POSTs every reply to
  * `/a2a/notifications`. In production both reach this same Worker at its
  * public URL; here {@link stubOutbound} sends them there, through its own
@@ -18,7 +18,7 @@ import { exports } from "cloudflare:workers";
 export { SCRIPTED_REPLY, useTestLatch } from "../worker";
 
 /**
- * Stub global fetch: a request to `origin` — the gatekeeper's own `public_url`
+ * Stub global fetch: a request to `origin` — the gate's own `public_url`
  * in the spec — goes to this Worker; anything else is a Slack Web API call,
  * answered by `slack(method, body)` the way `stubSlack` answers it. Call
  * `vi.unstubAllGlobals()` in `afterEach` to restore.

@@ -2,7 +2,7 @@
   "name": "slack-gate",
   "version": "1.0.0",
   "private": true,
-  "description": "Looping AI's Slack gate, running at slack.loopingai.org: a Cloudflare-hosted, Slack-anchored multi-agent gatekeeper with A2A routing.",
+  "description": "Looping AI's Slack gate, running at slack.loopingai.org: Cloudflare-hosted and Slack-anchored, with multi-agent A2A routing.",
   "homepage": "https://github.com/Looping-AI/slack-gate#readme",
   "repository": {
     "type": "git",
@@ -21,7 +21,7 @@
   },
   "scripts": {
     "dev": "wrangler dev",
-    "keygen": "node scripts/generate-gatekeeper-key.mjs",
+    "keygen": "node scripts/generate-gate-key.mjs",
     "cf": "node scripts/cf.mjs",
     "types": "wrangler types",
     "types:check": "wrangler types --check",
@@ -39,8 +39,8 @@
     "@a2a-js/sdk": "^1.3.0",
     "@chat-adapter/slack": "^4.45.0",
     "@cloudflare/think": "^0.23.0",
-    "@dynamicagents/agents-core": "^0.22.0",
-    "@dynamicagents/g2a-protocol": "^0.7.0",
+    "@dynamicagents/agents-core": "^0.23.0",
+    "@dynamicagents/g2a-protocol": "^0.8.0",
     "agents": "^0.33.0",
     "ai": "^7.0.187",
     "chat": "^4.45.0",

@@ -21,12 +21,12 @@ process.env.GATEKEEPER_JWT_PRIVATE_KEY ??= JSON.stringify({
 // The built-in tenants' signing key (core's `A2A_SIGNING_KEY`).
 process.env.A2A_SIGNING_KEY ??= JSON.stringify(TEST_AGENT_PRIVATE_JWK);
 
-// Every origin a spec pins as `public_url`. Core's edge accepts a gatekeeper
+// Every origin a spec pins as `public_url`. Core's edge accepts a gate
 // token only from these, and `wrangler.jsonc` names the production one.
-const TEST_GATEKEEPER_ORIGINS = JSON.stringify([
+const TEST_GATE_ORIGINS = JSON.stringify([
   "https://example.com",
   "https://gw.example.com",
-  "https://gatekeeper.test"
+  "https://gate.test"
 ]);
 
 // Read the drizzle-generated migrations on the Node side and hand them to the
@@ -46,14 +46,14 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
-      // The gatekeeper's own Worker plus its built-in step agents on a
+      // The gate's own Worker plus its built-in step agents on a
       // scripted model — Workers AI has no local mode. See test/worker.ts.
       main: "./test/worker.ts",
       remoteBindings: false,
       miniflare: {
         bindings: {
           TEST_MIGRATIONS: migrations,
-          GATEKEEPER_ORIGINS: TEST_GATEKEEPER_ORIGINS
+          GATE_ORIGINS: TEST_GATE_ORIGINS
         },
         // The step-agent bindings, pointed at the scripted classes. The real
         // hosts and workflows reach them by these binding names, so nothing

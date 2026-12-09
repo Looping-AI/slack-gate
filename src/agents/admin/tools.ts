@@ -23,7 +23,7 @@ import {
   setAdminIconUrl,
   setAdminDisplayName
 } from "@/db/models/app-configs";
-// The gatekeeper default a create without a deadline is written with. Its
+// The gate default a create without a deadline is written with. Its
 // companion figure — the 6-minute delivery grace, below which a deadline is in
 // practice enforced at the grace mark — is prose in the descriptions below
 // rather than an import: `DELIVERY_RETRY_GRACE_SECONDS` lives in
@@ -223,7 +223,7 @@ export async function agentsCreate(
     name: args.name,
     kind: "remote",
     displayName: args.displayName ?? verified.displayName,
-    // No icon at registration — a custom agent's avatar is gatekeeper-hosted and set
+    // No icon at registration — a custom agent's avatar is gate-hosted and set
     // later by the admin via `agents_regenerate_avatar` (never from the card).
     //
     // The *resolved* endpoint, not what was typed: only the origin of the input
@@ -232,7 +232,7 @@ export async function agentsCreate(
     a2aEndpoint: verified.endpoint,
     tenantId: args.tenantId.trim(),
     notifyOn: args.notifyOn,
-    // Absent is not "no limit": pass the gatekeeper default explicitly so the
+    // Absent is not "no limit": pass the gate default explicitly so the
     // stored row always names the budget it will actually be held to.
     taskDeadlineSeconds:
       args.taskDeadlineSeconds ?? DEFAULT_TASK_DEADLINE_SECONDS,
@@ -266,7 +266,7 @@ export async function agentsUpdate(
   // A re-pointed endpoint is re-verified and must keep the SAME pinned
   // signing identity (Trust-On-First-Use) — a different signer is rejected.
   // `displayName` is refreshed from the new card unless the caller explicitly
-  // overrides it here. `iconUrl` is NOT touched — the avatar is gatekeeper-hosted
+  // overrides it here. `iconUrl` is NOT touched — the avatar is gate-hosted
   // and admin-generated, so it survives endpoint changes.
   //
   // A changed *tenant* re-verifies for the same reason a changed endpoint does:
@@ -570,7 +570,7 @@ export async function agentsDomainsRemove(args: {
 
 /**
  * Generate an avatar image and persist it in the avatar store under `name`,
- * returning its public gatekeeper URL (`/icons/{name}/{key}.jpg`, served by that
+ * returning its public gate URL (`/icons/{name}/{key}.jpg`, served by that
  * store).
  * Guards the image seams and the public-URL precondition. Shared by the admin's own
  * avatar (`name === "admin"`) and custom-agent avatars (`name === agent name`).
@@ -587,7 +587,7 @@ async function generateAndStoreIcon(
   if (!publicUrl)
     return {
       error:
-        "The gatekeeper's public URL isn't known yet (it's discovered after the " +
+        "The gate's public URL isn't known yet (it's discovered after the " +
         "first Slack event). Try again shortly."
     };
 
@@ -707,7 +707,7 @@ export function buildAdminTools(deps: AdminToolDeps): ToolSet {
           .number()
           .optional()
           .describe(
-            "How long this agent gets to finish one turn before the gatekeeper " +
+            "How long this agent gets to finish one turn before the gate " +
               "stops the task, in seconds. Omit for the 1 hour default. Any " +
               "positive whole number; there is no upper limit, but anything " +
               "under 360 is in practice enforced at about 6 minutes."
@@ -755,7 +755,7 @@ export function buildAdminTools(deps: AdminToolDeps): ToolSet {
           .optional()
           .describe(
             "Change how long this agent gets to finish one turn before the " +
-              "gatekeeper stops the task, in seconds. Omit to leave it " +
+              "gate stops the task, in seconds. Omit to leave it " +
               "unchanged; pass 3600 to put it back to the 1 hour default. Any " +
               "positive whole number; there is no upper limit, but anything " +
               "under 360 is in practice enforced at about 6 minutes. The new " +

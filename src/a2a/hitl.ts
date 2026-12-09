@@ -17,12 +17,12 @@ import { dataOf, dataPart, textPart } from "@/a2a/parts";
 
 /**
  * Human-in-the-loop (HITL) over A2A: how an agent asks a person something
- * through this gatekeeper, and how the answers get back.
+ * through this gate, and how the answers get back.
  *
  * A2A carries the exchange but standardizes nothing inside it — a part's `data`
  * is arbitrary JSON — so the two sides must agree on what a `data` part holds and
  * what its `type` is called. That agreement is not ours to make alone: the names
- * and shapes live in `@dynamicagents/g2a-protocol`, the only thing a gatekeeper
+ * and shapes live in `@dynamicagents/g2a-protocol`, the only thing a gate
  * and the agent runtime can both hold.
  *
  * What stays here is everything this side *enforces*, and nothing about Slack:
@@ -45,9 +45,9 @@ import { dataOf, dataPart, textPart } from "@/a2a/parts";
  *   but the questions it has already asked. Which update raises a prompt and
  *   which parks the row is enforced in `src/a2a/notifications/shared.ts`, and
  *   explained there.
- * - The gatekeeper renders it, captures the answers, and resumes the task with
+ * - The gate renders it, captures the answers, and resumes the task with
  *   a new message carrying a {@link HITL_RESPONSE_TYPE} data part.
- * - On TTL expiry the gatekeeper sends a {@link HITL_TIMEOUT_TYPE} data part instead.
+ * - On TTL expiry the gate sends a {@link HITL_TIMEOUT_TYPE} data part instead.
  */
 
 export {
@@ -92,11 +92,11 @@ function distinct(ids: string[]): boolean {
   return new Set(ids).size === ids.length;
 }
 
-/** An agent → gatekeeper form: why it asks, and the questions to answer together. */
+/** An agent → gate form: why it asks, and the questions to answer together. */
 export const hitlRequestSchema = z
   .object({
     type: z.literal(HITL_REQUEST_TYPE),
-    /** Agent-chosen, unique per request — the gatekeeper's correlation key. */
+    /** Agent-chosen, unique per request — the gate's correlation key. */
     requestId: nonEmpty,
     prompt: nonEmpty.optional(),
     questions: z.array(questionSchema).min(1)
@@ -197,7 +197,7 @@ export function answersText(
 }
 
 /**
- * Build the parts of the resume message the gatekeeper sends back onto the task:
+ * Build the parts of the resume message the gate sends back onto the task:
  * the answers in words, which a non-HITL client sees and the agent's size bound
  * measures, and the structured answers.
  */

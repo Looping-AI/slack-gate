@@ -207,7 +207,7 @@ describe("handleRemoteAgentNotification", () => {
   });
 
   it("drops a reply that lands after the task was canceled", async () => {
-    // A stop — a human's 🛑 or the gatekeeper's processing deadline — ends the task
+    // A stop — a human's 🛑 or the gate's processing deadline — ends the task
     // here even if the agent runs on. Its eventual reply must not reach the
     // thread, and the 200 is deliberate: it retires the remote's retry ladder
     // rather than inviting it to keep re-posting a verdict that won't change.
@@ -483,7 +483,7 @@ describe("handleRemoteAgentNotification", () => {
     expect((await getAgentTaskByToken(NTOK))?.status).toBe("pending");
   });
 
-  it("surfaces a gatekeeper notice and completes on a terminal failure with no text", async () => {
+  it("surfaces a gate notice and completes on a terminal failure with no text", async () => {
     const posts: SlackPost[] = [];
     stubFetch(key, posts);
     const bearer = await signJwt(key, { jku: JKU, sub: SUB, aud: AUD });
