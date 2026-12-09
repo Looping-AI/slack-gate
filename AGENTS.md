@@ -24,14 +24,6 @@ g2a-protocol is made there and released first.
 The card and endpoint checks stay here; the verification chain stays in core. They
 are not the same check and must not be made to look like one.
 
-## The `git+ssh://` line in `package-lock.json`
-
-`slackify-markdown` is a GitHub dependency, and npm records its lockfile line as
-`git+ssh://` because that is the spelling it derives for a hosted repository. It
-then downloads the codeload HTTPS tarball rather than cloning, precisely because the
-two match. Spell it `git+https://` and they stop matching, and npm falls back to a
-real clone. Leave the line as npm writes it.
-
 ## Verifying
 
 Verify with `npm run check`, not `npm test`: Vitest transpiles specs without
