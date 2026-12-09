@@ -60,10 +60,12 @@ function escAttr(value: string): string {
  * the input did not, and re-running this is a no-op.
  *
  * Only the opening `<` is rewritten; every other byte survives, so the body
- * still reads as the text the person typed, just inert. A lookalike is `<`
- * (with optional `/`, and whitespace anywhere XML allows it) followed by `turn`
- * and then something that cannot continue an XML name — so `<turnip>` and
- * `<turn-of-phrase>` name other elements and are left alone, as is a bare `<`.
+ * still reads as the text the person typed, just inert. A lookalike is `<`, an
+ * optional `/`, `turn`, and then something that cannot continue an XML name —
+ * so `<turnip>` and `<turn-of-phrase>` name other elements and are left alone,
+ * as is a bare `<`. Whitespace is tolerated around the slash, which XML would
+ * not accept there at all, so that a reader looser than a parser cannot find a
+ * wrapper this scan stepped over.
  *
  * The slash is spelled `(?:\/\s*)?` inside one leading `\s*`, rather than the
  * tidier-looking `\s*\/?\s*`, to keep the whitespace unambiguous: two
