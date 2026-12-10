@@ -51,31 +51,27 @@ For all limits and quotas, retrieve from the product's `/platform/limits/` page.
 
 ## Debugging production (`npm run cf`)
 
-`scripts/cf.mjs` is a thin Cloudflare API proxy for inspecting the deployed
-Worker. It reads credentials from `.cf.env` (gitignored; copy `.cf.env.example`
-and fill in an account-scoped API token + account id) so the token never lands
-in shell history or an agent's context — the script holds it in memory and
-redacts it from all output.
+`npm run cf` is the
+[`cloudflare-inspect`](.agents/skills/cloudflare-inspect/SKILL.md) skill's script,
+installed from dev-skills like `pull-requests`. It reads the deployed Worker's logs,
+traces, AI Gateway calls and Workflow instances with an account-scoped token from
+`.cf.env` (gitignored; copy `.cf.env.example`), which it holds in memory and redacts
+from everything it prints. The skill says which command answers which question, and
+what an empty answer does and does not prove.
 
-| Command                                                   | Purpose                                          |
-| --------------------------------------------------------- | ------------------------------------------------ |
-| `npm run cf -- verify`                                    | Check the API token                              |
-| `npm run cf -- logs --worker slack-gate --since 1h`       | Historical Worker logs (Observability), digest   |
-| `npm run cf -- logs --level error --grep MessageWorkflow` | Filter logs by level / message substring         |
-| `npm run cf -- wf`                                        | List Workflow definitions                        |
-| `npm run cf -- wf message-workflow [instanceId]`          | Workflow instances / one instance's steps        |
-| `npm run cf -- ai [logId]`                                | AI Gateway call digest / one call's prompt+reply |
-| `npm run cf -- ai --meta phase=turn`                      | Filter that digest by one custom-metadata entry  |
-| `npm run cf -- wf admin-workflow [instanceId]`            | A built-in agent's task workflows / one's steps  |
-| `npm run cf -- [METHOD] <path> [-q k=v] [-d @file]`       | Raw passthrough (account-relative unless `/…`)   |
+| Command                                             | Purpose                                                          |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
+| `npm run cf -- verify`                              | Check the API token                                              |
+| `npm run cf -- logs --worker slack-gate --since 1h` | The Worker's logs, as a digest                                   |
+| `npm run cf -- logs --level error --grep <text>`    | Filtered by level and by a substring of the message              |
+| `npm run cf -- wf`                                  | The workflows the account has deployed, this Worker's among them |
+| `npm run cf -- wf <name> [taskId]`                  | A workflow's recent instances, or one task's steps               |
+| `npm run cf -- ai [logId]`                          | AI Gateway calls, or one call's prompt and reply                 |
+| `npm run cf -- ai --agent <name> --phase turn`      | Calls selected by what agents-core tags them with                |
+| `npm run cf -- [METHOD] <path> [-q k=v] [-d @file]` | Raw passthrough (account-relative unless `/…`)                   |
 
-Run `npm run cf -- help` for the full flag list.
-
-**`--grep` under-reports on a wide window.** A rare line can be returned at
-`--since 2d` and reported as "no events" at `3d` and beyond — verified 2026-09-20,
-and the reasoning is in the comment above the filter in `scripts/cf.mjs`. Never read
-"no events" over a wide window as "it never happened": narrow to `2d` or less and
-corroborate with something that counts independently, such as `cf ai`.
+`npm run cf -- help` lists every flag. A fix to the script goes to dev-skills, never
+into `.agents/skills/`: the next `npx skills update` overwrites the installed copy.
 
 ## TypeScript Types
 

@@ -22,7 +22,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "keygen": "node scripts/generate-gate-key.mjs",
-    "cf": "node scripts/cf.mjs",
+    "cf": "node .agents/skills/cloudflare-inspect/scripts/cf.mjs",
     "types": "wrangler types",
     "types:check": "wrangler types --check",
     "db:generate": "drizzle-kit generate",
