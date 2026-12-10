@@ -29,16 +29,34 @@ are not the same check and must not be made to look like one.
 Verify with `npm run check`, not `npm test`: Vitest transpiles specs without
 typechecking them, so a type error passes a green suite.
 
-# Cloudflare Workers
+## Skills
 
-STOP. Your knowledge of Cloudflare Workers APIs and limits may be outdated. Always retrieve current documentation before any Workers, KV, R2, D1, Durable Objects, Queues, Vectorize, AI, or Agents SDK task.
+Skills live in `.agents/skills/`, and `.claude/skills/` holds a relative link to each,
+which is where Claude Code looks. Both are committed, so a clone carries its skills, and
+`skills-lock.json` records where each installed skill came from:
 
-## Docs
+- **`pull-requests` and `cloudflare-inspect`** are authored in
+  [`dynamicagents/dev-skills`](https://github.com/dynamicagents/dev-skills). Change one
+  there, never here: the next update overwrites this copy.
+- **The platform skills**, `agents-sdk`, `ai-sdk`, `cloudflare`, `durable-objects`,
+  `workers-best-practices` and `wrangler`, come from Cloudflare's and Vercel's own
+  repositories, the same set `dev-gates` installs.
 
-- https://developers.cloudflare.com/workers/
-- MCP: `https://docs.mcp.cloudflare.com/mcp`
+**The Cloudflare skills are the reference for the platform: use them instead of recalling
+it.** They retrieve current documentation rather than relying on training data, which for
+Workers APIs and limits goes stale fast. Reach for them before answering from memory about
+bindings, limits, compatibility dates, D1, or Durable Object and Workflow rules. This file
+should not grow a copy of what they already say.
 
-For all limits and quotas, retrieve from the product's `/platform/limits/` page. eg. `/workers/platform/limits`
+A skill is installed for both agents, so the CLI writes it once into `.agents/skills/` and
+links it from `.claude/skills/`. A dependency round runs the check and the update, with the
+refreshed copies and `skills-lock.json` in its PR:
+
+```bash
+DISABLE_TELEMETRY=1 npx skills add <owner/repo> --skill <name> -a universal claude-code -y
+DISABLE_TELEMETRY=1 npx skills check           # exits 1 when an installed skill has an update
+DISABLE_TELEMETRY=1 npx skills update -p -y    # refresh the copies and skills-lock.json
+```
 
 ## Commands
 
@@ -83,20 +101,6 @@ Follow Cloudflare's generated-types flow (https://developers.cloudflare.com/work
 - After changing bindings or compat settings in `wrangler.jsonc`, run `npm run types` and commit the regenerated `worker-configuration.d.ts`.
 - `npm run check` (pre-commit + CI) runs `wrangler types --check` first and fails if the committed types are stale — so never hand-edit the generated file.
 
-## Node.js Compatibility
-
-https://developers.cloudflare.com/workers/runtime-apis/nodejs/
-
-## Errors
-
-- **Error 1102** (CPU/Memory exceeded): Retrieve limits from `/workers/platform/limits/`
-- **All errors**: https://developers.cloudflare.com/workers/observability/errors/
-
-## Product Docs
-
-Retrieve API references and limits from:
-`/kv/` · `/r2/` · `/d1/` · `/durable-objects/` · `/queues/` · `/vectorize/` · `/workers-ai/` · `/agents/`
-
 ## Code Conventions
 
 ### `src/db/models/`
@@ -120,13 +124,6 @@ replay, which is most of the suite's runtime.
 When unsure, call it: an unnecessary reset is slow, a missing one is flaky.
 `scripts/check-storage-reset.mjs` (part of `npm run check`) fails the build on a spec
 that can reach storage — directly or through a `test/` helper — without the call.
-
-## Best Practices (conditional)
-
-If the application uses Durable Objects or Workflows, refer to the relevant best practices:
-
-- Durable Objects: https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/
-- Workflows: https://developers.cloudflare.com/workflows/build/rules-of-workflows/
 
 ## Copilot reviews a pull request once
 
