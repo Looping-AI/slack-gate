@@ -117,8 +117,11 @@ async function present(a: AgentRow): Promise<ToolResult> {
  * Reject a caller-chosen display name that carries a channel-wide mention, in
  * either spelling (`<!channel>` or a plain `@channel`). The model-layer writers
  * neutralize such a name unconditionally, which is what keeps card-derived names
- * safe; here — where a human picked the name through the admin — refusing beats
- * silently storing a name that reads differently than they asked for.
+ * free of one; here — where a human picked the name through the admin — refusing
+ * beats silently storing a name that reads differently than they asked for.
+ *
+ * Channel-wide mentions are all this and the writers guard against: a name is
+ * made safe to render in Slack, and nothing more.
  */
 function ensureNoBroadcastName(displayName?: string): ToolResult | null {
   if (displayName !== undefined && hasSlackBroadcast(displayName)) {
