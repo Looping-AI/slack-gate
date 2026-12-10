@@ -55,12 +55,13 @@ For all limits and quotas, retrieve from the product's `/platform/limits/` page.
 [`cloudflare-inspect`](.agents/skills/cloudflare-inspect/SKILL.md) skill's script,
 installed from dev-skills like `pull-requests`. It reads the deployed Worker's logs,
 traces, AI Gateway calls and Workflow instances with an account-scoped token from
-`.cf.env` (gitignored; copy `.cf.env.example`), which it holds in memory and redacts
-from everything it prints. The skill says which command answers which question, and
-what an empty answer does and does not prove.
+`.cf.env` (gitignored; `npm run cf -- init` writes it empty), which it holds in
+memory and redacts from everything it prints. The skill says which command answers
+which question, and what an empty answer does and does not prove.
 
 | Command                                             | Purpose                                                          |
 | --------------------------------------------------- | ---------------------------------------------------------------- |
+| `npm run cf -- init`                                | Write an empty `.cf.env` to paste the token and account id into  |
 | `npm run cf -- verify`                              | Check the API token                                              |
 | `npm run cf -- logs --worker slack-gate --since 1h` | The Worker's logs, as a digest                                   |
 | `npm run cf -- logs --level error --grep <text>`    | Filtered by level and by a substring of the message              |
