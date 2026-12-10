@@ -78,6 +78,10 @@ export async function handleRemoteAgentNotification(
     // deadline. Either way this reply is discarded rather than posted. A 200 (not
     // an error) is deliberate — it retires the remote's retry ladder instead of
     // inviting it to keep hammering a decision that will not change.
+    //
+    // This read only spares a finished task the verification below. It is not
+    // the last word: a stop can land while that verification waits on the
+    // agent's key host, so delivery reads the row again before it posts.
     console.log("[notifications] dropping callback for a finished task", {
       agent: row.agentName,
       taskId: row.taskId,

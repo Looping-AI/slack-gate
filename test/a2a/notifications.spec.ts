@@ -48,8 +48,16 @@ interface SlackPost {
   icon_url?: string;
 }
 
-/** Stub fetch to serve the pinned JWKS and capture Slack chat.postMessage calls. */
-function stubFetch(key: TestKey, posts: SlackPost[]) {
+/**
+ * Stub fetch to serve the pinned JWKS and capture Slack chat.postMessage calls.
+ * `onJwks` runs while the boundary is waiting on the agent's key host, before the
+ * keys are served — the window an agent paces.
+ */
+function stubFetch(
+  key: TestKey,
+  posts: SlackPost[],
+  opts: { onJwks?: () => Promise<void> } = {}
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -60,6 +68,7 @@ function stubFetch(key: TestKey, posts: SlackPost[]) {
             ? input.toString()
             : input.url;
       if (url === JKU) {
+        await opts.onJwks?.();
         return new Response(JSON.stringify({ keys: [key.publicJwk] }), {
           status: 200
         });
@@ -224,6 +233,45 @@ describe("handleRemoteAgentNotification", () => {
     expect(posts).toHaveLength(0);
     expect((await getAgentTaskByToken(NTOK))?.status).toBe("canceled");
   });
+
+  // The boundary reads the row before it verifies the callback, and verifying
+  // waits on the agent's own key host — a wait the agent paces. A stop that lands
+  // during it must still win, so the decision to post cannot rest on that read.
+  it.each([
+    {
+      update: "a final reply",
+      task: makeTask("Too late — I finished anyway")
+    },
+    {
+      update: "a progress update",
+      task: makeStatusTask("Still going after the stop", {
+        state: TaskState.TASK_STATE_WORKING,
+        messageId: "p1"
+      })
+    }
+  ])(
+    "drops $update when the stop lands while the callback is verified",
+    async ({ task }) => {
+      const posts: SlackPost[] = [];
+      let stoppedMidFlight = false;
+      stubFetch(key, posts, {
+        onJwks: async () => {
+          stoppedMidFlight = await markAgentTaskCanceled(NTOK);
+        }
+      });
+      const bearer = await signJwt(key, { jku: JKU, sub: SUB, aud: AUD });
+
+      const res = await handleRemoteAgentNotification(
+        callbackRequest(bearer, NTOK, task)
+      );
+
+      // The stop committed mid-flight, after the boundary's first read.
+      expect(stoppedMidFlight).toBe(true);
+      expect(res.status).toBe(200);
+      expect(posts).toHaveLength(0);
+      expect((await getAgentTaskByToken(NTOK))?.status).toBe("canceled");
+    }
+  );
 
   it("rejects a callback whose token is signed for the wrong audience", async () => {
     const posts: SlackPost[] = [];

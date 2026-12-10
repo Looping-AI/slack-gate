@@ -331,9 +331,10 @@ export async function cancelA2ARemote(
       }
     }
     // Every other code falls through to `error` on purpose: only the three
-    // outcomes above mean the agent will send no further callback, so only they
-    // may complete the ledger row (see `cancelAndReconcile`). On anything else
-    // the task may still be running and its callback must still route to Slack.
+    // outcomes above say the agent has stopped or never will, and anything else
+    // leaves it possibly still running. That changes what the user is told, not
+    // the ledger — `cancelAndReconcile` has made the row terminal before this
+    // call, so a callback the agent still sends is dropped either way.
     return { kind: "error", message: info.message };
   }
 }
