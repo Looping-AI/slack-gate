@@ -270,7 +270,12 @@ describe("MessageWorkflow — built-in agents", () => {
       expect(
         await resumeAgentTask(row!, {
           answers: { q1: { optionIds: ["q1.o1"] } },
-          answeredBy: "U_SOMEONE"
+          answeredBy: "U_SOMEONE",
+          turn: {
+            author: { id: "U_SOMEONE", label: "Someone" },
+            channel: "org-admin",
+            at: "2026-01-01T00:00:00.000Z"
+          }
         })
       ).toBe("resumed");
 

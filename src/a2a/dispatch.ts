@@ -538,6 +538,11 @@ export interface HitlSubmission {
   answeredBy: string;
   /** One per question id. */
   answers: Record<string, HitlAnswer>;
+  /**
+   * The `<turn>` the answers are sent in ({@link answerTurnContext}), resolved
+   * once when they were taken, so a form is sent at the size it was checked at.
+   */
+  turn: TurnContext;
 }
 
 /**
@@ -727,8 +732,7 @@ export async function resumeAgentTask(
 ): Promise<ResumeOutcome> {
   const parts = buildHitlResponseParts({
     request: row.requestJson,
-    ...submission,
-    turn: await answerTurnContext(row.channelId, submission.answeredBy)
+    ...submission
   });
   const messageId = `${row.token}:r:${row.requestId}`;
   // Woken before it goes, as a join is, so the answer's turn finds the row

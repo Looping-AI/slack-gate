@@ -347,7 +347,11 @@ async function handleBlockActions(
       if (!answers) continue;
       await answerHitl(
         control.requestId,
-        { answers, answeredBy: payload.userId },
+        {
+          answers,
+          answeredBy: payload.userId,
+          turn: await answerTurnContext(row.channelId, payload.userId)
+        },
         payload.messageBlocks
       );
       continue;
@@ -471,10 +475,12 @@ async function submitForm(
   }
   const request = row.requestJson;
   const values = payload.values ?? [];
-  // What the answers will be sent in, so their size is checked as sent.
+  // What the answers will be sent in: checked at this size, and sent in it.
   const turn = await answerTurnContext(row.channelId, userId);
   const send = (answers: Record<string, HitlAnswer>) => {
-    ctx.waitUntil(answerHitl(row.requestId, { answers, answeredBy: userId }));
+    ctx.waitUntil(
+      answerHitl(row.requestId, { answers, answeredBy: userId, turn })
+    );
     return close();
   };
 
