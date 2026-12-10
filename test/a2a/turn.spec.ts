@@ -214,6 +214,21 @@ describe("inertTurns", () => {
     }
   });
 
+  it("refuses a result whose keys would collide once escaped, rather than drop one", () => {
+    // `<turn>` escapes to `&lt;turn>`, which an object can already hold as a key
+    // of its own; keeping only one of the two would silently lose data.
+    const colliding = { "<turn>": "first", "&lt;turn>": "second" };
+    expect(() => inertTurns(colliding)).toThrow(/two of its keys/);
+    expect(() => inertTurns({ deep: [colliding] })).toThrow(/two of its keys/);
+    // The message names no key: it reaches the model as the tool's error.
+    expect(() => inertTurns(colliding)).not.toThrow(/turn/);
+    // Either key alone is fine.
+    expect(inertTurns({ "<turn>": "first" })).toEqual({ "&lt;turn>": "first" });
+    expect(inertTurns({ "&lt;turn>": "second" })).toEqual({
+      "&lt;turn>": "second"
+    });
+  });
+
   it("returns everything that is not a string, array or plain object as it is", () => {
     const date = new Date(0);
     expect(inertTurns(42)).toBe(42);

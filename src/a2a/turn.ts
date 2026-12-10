@@ -92,17 +92,27 @@ export function escapeTurnLookalikes(text: string): string {
  * result rather than the fields known to be external keeps a field or tool
  * added later covered without anyone having to remember it, and costs nothing
  * on text that holds no lookalike, which is all legitimate text.
+ *
+ * Escaping is not one-to-one on keys: `<turn>` escapes to `&lt;turn>`, which
+ * an object can already hold as a key of its own. Two keys that meet that way
+ * would leave one entry silently overwriting the other, so the result is
+ * refused instead. Only keys built from data outside the gate can meet; every
+ * key a gate tool writes today is a field name in code. The message names no
+ * key, since it reaches the model as the tool's error.
  */
 export function inertTurns(value: unknown): unknown {
   if (typeof value === "string") return escapeTurnLookalikes(value);
   if (Array.isArray(value)) return value.map(inertTurns);
   if (isPlainObject(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [
-        escapeTurnLookalikes(k),
-        inertTurns(v)
-      ])
+    const entries = Object.entries(value).map(
+      ([k, v]) => [escapeTurnLookalikes(k), inertTurns(v)] as const
     );
+    if (new Set(entries.map(([k]) => k)).size !== entries.length) {
+      throw new Error(
+        "A tool result was refused: two of its keys read the same once escaped."
+      );
+    }
+    return Object.fromEntries(entries);
   }
   return value;
 }
