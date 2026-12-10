@@ -69,11 +69,16 @@ export interface UpdateAgentPatch {
 /**
  * Insert a new agent row. Caller is responsible for uniqueness checks.
  *
- * `displayName` is sanitized here, at the write, so no unsafe name can enter the
- * table in the first place — see {@link sanitizeDisplayName}. This is the last
- * writer in the path, and the admin tools reject a *human-chosen* name outright
- * rather than silently rewriting it; sanitizing here covers the names the gate
- * does not control (a remote agent's own A2A card).
+ * `displayName` is sanitized here, at the write, so no name unsafe to render in
+ * Slack can enter the table in the first place — see {@link sanitizeDisplayName}.
+ * This is the last writer in the path, and the admin tools reject a
+ * *human-chosen* name outright rather than silently rewriting it; sanitizing here
+ * covers the names the gate does not control (a remote agent's own A2A card).
+ *
+ * Slack is the only sink this makes a name safe for. A built-in also reads the
+ * name, in a tool result, where it is data rather than a speaker: the
+ * constitution (`src/agents/copy.ts`) names a speaker only from the `<turn>` that
+ * opens a user message, so a card name that spells a wrapper is text.
  */
 export async function registerAgent(
   input: RegisterAgentInput
