@@ -46,6 +46,7 @@ import {
 } from "@dynamicagents/g2a-protocol";
 import { HITL_RESPONSE_TYPE } from "@/a2a/hitl";
 import { dataOf, partsText } from "@/a2a/parts";
+import { renderTurn, turnAuthorId } from "@/a2a/turn";
 import { agentMessage, makeTask } from "./helpers/a2a";
 import { handleSlackInteractivity } from "@/slack-interactivity-handler";
 import { slackHeaders } from "./helpers/slack";
@@ -365,6 +366,23 @@ function isAnswered(update: URLSearchParams | undefined): boolean {
   return update?.get("text")?.startsWith("Answered:") ?? false;
 }
 
+/** The words inside the `<turn>` an answer is sent in. */
+function turnBody(text: string): string | undefined {
+  return /^<turn [^>]*>([\s\S]*)<\/turn>$/.exec(text)?.[1];
+}
+
+/**
+ * The bytes the `<turn>` around U1's answer in C1 adds: neither has a row, so
+ * both are named by id, and an ISO instant is the same length at any time.
+ */
+const WRAPPER_BYTES = new TextEncoder().encode(
+  renderTurn("", {
+    author: { id: "U1", label: "U1" },
+    channel: "C1",
+    at: new Date(0).toISOString()
+  })
+).byteLength;
+
 describe("handleSlackInteractivity", () => {
   it("rejects a request with a bad signature", async () => {
     const req = new Request(`${ISSUER}/slack/interactivity`, {
@@ -428,8 +446,10 @@ describe("handleSlackInteractivity", () => {
       requestId: "req-1",
       answers: { q1: { optionIds: ["approve"] } }
     });
-    // The human-readable option label rides in the text part.
-    expect(partsText(resume.parts)).toBe("Approve");
+    // The human-readable option label rides in the text part, in a `<turn>`
+    // naming whoever answered.
+    expect(turnBody(partsText(resume.parts))).toBe("Approve");
+    expect(turnAuthorId(partsText(resume.parts))).toBe("U1");
 
     // The paired task row is un-parked.
     expect((await getAgentTaskByToken("tok-1"))?.status).toBe("pending");
@@ -759,13 +779,13 @@ describe("an over-long freeform answer", () => {
     expect((await getAgentTaskByToken("tok-1"))?.status).toBe("awaiting-input");
   });
 
-  it("goes through at exactly the limit", async () => {
+  it("goes through at exactly the limit, its `<turn>` included", async () => {
     // The off-by-one that would make the check useful-looking and wrong.
     await seedParkedRequest("req-exact");
     const captured = emptyCapture();
     stub(captured);
 
-    const answer = "a".repeat(MAX_MESSAGE_TEXT_BYTES);
+    const answer = "a".repeat(MAX_MESSAGE_TEXT_BYTES - WRAPPER_BYTES);
     const ctx = createExecutionContext();
     const res = await handleSlackInteractivity(
       await interactivityRequest(freeformSubmission("req-exact", answer)),
@@ -776,8 +796,35 @@ describe("an over-long freeform answer", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("");
     expect(captured.resumeMessages).toHaveLength(1);
-    expect(partsText(captured.resumeMessages[0].parts)).toBe(answer);
+    const sent = partsText(captured.resumeMessages[0].parts);
+    expect(turnBody(sent)).toBe(answer);
+    expect(new TextEncoder().encode(sent).byteLength).toBe(
+      MAX_MESSAGE_TEXT_BYTES
+    );
     expect((await getHitlForm("req-exact"))?.status).toBe("answered");
+  });
+
+  it("is refused one byte past the limit, counting its `<turn>`", async () => {
+    // Words that fit on their own, in a message the agent would refuse.
+    await seedParkedRequest("req-wrapped");
+    const captured = emptyCapture();
+    stub(captured);
+
+    const ctx = createExecutionContext();
+    const res = await handleSlackInteractivity(
+      await interactivityRequest(
+        freeformSubmission(
+          "req-wrapped",
+          "a".repeat(MAX_MESSAGE_TEXT_BYTES - WRAPPER_BYTES + 1)
+        )
+      ),
+      ctx
+    );
+    await waitOnExecutionContext(ctx);
+
+    expect(await res.json()).toMatchObject({ response_action: "errors" });
+    expect(captured.resumeMessages).toEqual([]);
+    expect((await getHitlForm("req-wrapped"))?.status).toBe("awaiting");
   });
 
   it("measures bytes, not characters", async () => {
@@ -838,7 +885,9 @@ describe("the answered state", () => {
     const answer = "I never merge work in progress. ".repeat(400);
     await submit(freeformSubmission("req-essay", answer));
 
-    expect(partsText(captured.resumeMessages[0].parts)).toBe(answer.trim());
+    expect(turnBody(partsText(captured.resumeMessages[0].parts))).toBe(
+      answer.trim()
+    );
     expect(captured.slackUpdates).toHaveLength(1);
     const update = captured.slackUpdates[0];
     expect(isAnswered(update)).toBe(true);
@@ -998,7 +1047,7 @@ describe("a form of one question", () => {
         answers: { q1: { optionIds: ["later"] } }
       }
     );
-    expect(partsText(resume.parts)).toBe("Later");
+    expect(turnBody(partsText(resume.parts))).toBe("Later");
     expect((await getHitlForm("req-one"))?.status).toBe("answered");
     expect(isAnswered(captured.slackUpdates.at(-1))).toBe(true);
   });
@@ -1106,7 +1155,7 @@ describe("a form of several questions", () => {
         answers: { db: { optionIds: ["pg"] }, name: { text: "forms" } }
       }
     );
-    expect(partsText(resume.parts)).toBe(
+    expect(turnBody(partsText(resume.parts))).toBe(
       "Database\nPostgres\n\nName it?\nforms"
     );
     expect((await getHitlForm("req-form"))?.status).toBe("answered");

@@ -14,6 +14,7 @@ import {
 } from "@dynamicagents/g2a-protocol";
 import { isRecord } from "@/util/json";
 import { dataOf, dataPart, textPart } from "@/a2a/parts";
+import { renderTurn, type TurnContext } from "@/a2a/turn";
 
 /**
  * Human-in-the-loop (HITL) over A2A: how an agent asks a person something
@@ -198,13 +199,18 @@ export function answersText(
 
 /**
  * Build the parts of the resume message the gate sends back onto the task:
- * the answers in words, which a non-HITL client sees and the agent's size bound
- * measures, and the structured answers.
+ * the answers in words and the structured answers.
+ *
+ * The words are the answer's turn, which the agent hands its model as it does
+ * any message's text, so they go in the `<turn>` wrapper every turn gets,
+ * naming whoever answered: anyone in the channel may, and that need not be
+ * whoever asked.
  */
 export function buildHitlResponseParts(input: {
   request: HitlRequest;
   answeredBy: string;
   answers: Record<string, HitlAnswer>;
+  turn: TurnContext;
 }): Part[] {
   const data: HitlResponseData = {
     type: HITL_RESPONSE_TYPE,
@@ -212,7 +218,10 @@ export function buildHitlResponseParts(input: {
     answeredBy: input.answeredBy,
     answers: input.answers
   };
-  return [textPart(answersText(input.request, input.answers)), dataPart(data)];
+  return [
+    textPart(renderTurn(answersText(input.request, input.answers), input.turn)),
+    dataPart(data)
+  ];
 }
 
 /** Build the parts of the timeout message sent when a HITL prompt expires. */

@@ -1,6 +1,7 @@
 /**
  * The `<turn>` wrapper: who / where / when, inlined by the gate into the
- * text of every turn it dispatches, built-in and remote alike.
+ * text of every turn it sends, built-in and remote alike: a message, one that
+ * joins a task, and an answer to a question.
  *
  * Nothing structured rides beside it. An agent built on
  * `@dynamicagents/agents-core` never sees A2A message metadata — only text
