@@ -356,8 +356,8 @@ export async function collectIfEventDrained(
 export type CancelRowKind = "stopped" | "unsupported" | "error";
 
 /**
- * Ask an agent to stop `taskId`, then mark the row `canceled` — **whatever the
- * agent answered**.
+ * Mark the row `canceled`, then ask the agent to stop `taskId` — the row is
+ * terminal **whatever the agent answers**.
  *
  * Cancellation is *attempted*, not guaranteed (A2A §7.5): on `unsupported` or
  * `error` the agent may well run to completion and deliver. This used to leave
@@ -366,6 +366,13 @@ export type CancelRowKind = "stopped" | "unsupported" | "error";
  * is issued the task is over here: the row goes terminal, and the reply — if it
  * ever arrives — is dropped at the notification boundary with a 200 (which also
  * stops the remote's retry ladder rather than inviting it to hammer us).
+ *
+ * The row goes terminal *before* the call, not after it. The call goes to the
+ * agent being stopped, which decides how long it takes to answer (up to the
+ * accept timeout), and a row still `pending` while it waits would let that
+ * agent's callback through the boundary — a stop the stopped party could
+ * outrun. Since nothing the agent answers changes the row, nothing is lost by
+ * not waiting for the answer first.
  *
  * The kind is still returned, because "we stopped it" and "it refused to stop"
  * are different things to *say*, even though the ledger treats them alike.
@@ -376,8 +383,8 @@ export async function cancelAndReconcile(
   token: string,
   channelId: string
 ): Promise<CancelRowKind> {
-  const outcome = await cancelAgentTask(agent, taskId, channelId);
   await markAgentTaskCanceled(token);
+  const outcome = await cancelAgentTask(agent, taskId, channelId);
   switch (outcome.kind) {
     case "canceled":
     case "not_cancelable":

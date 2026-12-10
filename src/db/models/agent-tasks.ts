@@ -451,9 +451,11 @@ export async function completeAgentTask(token: string): Promise<boolean> {
  * captured in the `[cancel] canceling task` log line instead.
  *
  * Unlike the old behaviour, this is applied on *every* cancel outcome — including
- * an agent that answered `unsupported` and is still running. Its eventual
- * callback is dropped at the notification boundary rather than posted, so a
- * stopped run stays stopped from the user's point of view.
+ * an agent that answered `unsupported` and is still running — and before the
+ * agent is asked, so it never waits on the party being stopped. Its eventual
+ * callback is dropped at the notification boundary rather than posted, since
+ * delivery reads the row again just before it posts, so a stopped run stays
+ * stopped from the user's point of view.
  *
  * Same conditional and same idempotency contract as {@link completeAgentTask}:
  * cancels from `pending` or from `awaiting-input` (a 🛑 on a parked task), and is

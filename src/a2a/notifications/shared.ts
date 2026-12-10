@@ -2,6 +2,8 @@ import { TaskState } from "@a2a-js/sdk";
 import { agentRenderIdentity, type AgentRow } from "@/db/models/agents";
 import {
   completeAgentTask,
+  getAgentTaskByToken,
+  isTerminalTaskStatus,
   recordReceivedMessageId,
   type AgentTaskRow
 } from "@/db/models/agent-tasks";
@@ -126,6 +128,19 @@ export async function deliverTaskToSlack(
   // retry. A replay after completion becomes a no-op at the boundary.
   if (text || !isChosenOutcome) {
     const { displayName, iconUrl } = await renderIdentity();
+    // Re-read the row: the boundary's `row` was read before it verified the
+    // callback, which waits on the agent's own key host, and a stop that landed
+    // since then must still win. Taken after every await the agent can pace, so
+    // only the Slack call itself is left between this decision and the post.
+    const current = await getAgentTaskByToken(token);
+    if (!current || isTerminalTaskStatus(current.status)) {
+      console.log("[notifications] dropping callback for a finished task", {
+        agent: row.agentName,
+        taskId: row.taskId,
+        status: current?.status ?? null
+      });
+      return;
+    }
     await postReply(
       row.channelId,
       row.replyThreadTs,
