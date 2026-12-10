@@ -14,11 +14,13 @@ import {
 import { MAX_ASK_OPTIONS } from "@dynamicagents/agents-core/agent";
 import { buildMessage } from "@/a2a/parts";
 import {
+  answersText,
   buildHitlResponseParts,
   buildHitlTimeoutParts,
   parseHitlRequest,
   type HitlRequest
 } from "@/a2a/hitl";
+import { renderTurn } from "@/a2a/turn";
 import { formView, requestBlocks } from "@/slack/hitl/render";
 import { messageViolations, viewViolations } from "../helpers/slack-limits";
 
@@ -114,29 +116,29 @@ describe("the gate's half of the contract", () => {
       q1: { optionIds: ["q1.a", "q1.b"], text: "and C" },
       q2: { text: "forms" }
     };
+    const turn = {
+      author: { id: "U123", label: "Ada" },
+      channel: "general",
+      at: "2026-01-01T00:00:00.000Z"
+    };
     // Read by core's `readHumanReply` rather than by a reader of our own: this
     // direction is one the gate only ever writes, so the only reader worth
     // asserting against is the one that will actually run.
     const reply = readHumanReply(
       sent(
-        buildHitlResponseParts({
-          request,
-          answeredBy: "U123",
-          answers,
-          turn: {
-            author: { id: "U123", label: "Ada" },
-            channel: "general",
-            at: "2026-01-01T00:00:00.000Z"
-          }
-        }),
+        buildHitlResponseParts({ request, answeredBy: "U123", answers, turn }),
         Role.ROLE_USER
       )
     );
 
-    expect(reply).toMatchObject({ kind: "answer", requestId: "r-1" });
-    expect(reply?.kind === "answer" ? reply.answer : undefined).toEqual({
-      answeredBy: "U123",
-      answers
+    // `words` is what core hands its model, so it has to be this side's turn
+    // whole: the `<turn>` naming whoever answered is the only provenance the
+    // model gets.
+    expect(reply).toEqual({
+      kind: "answer",
+      requestId: "r-1",
+      answer: { answeredBy: "U123", answers },
+      words: renderTurn(answersText(request, answers), turn)
     });
   });
 
