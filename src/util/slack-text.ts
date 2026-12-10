@@ -53,6 +53,10 @@ export function sanitizeSlackText(text: string): string {
  * `setAdminDisplayName`), so an unsafe name cannot exist in the database and read
  * paths need no guard of their own. Returns "" when nothing renderable survives;
  * writers store null and rendering falls back to the agent's machine name.
+ *
+ * Safe to render in Slack is all it makes a name. A display name a model reads,
+ * in a built-in's tool result, can still carry a forged `<turn>` wrapper from
+ * here; that sink is covered by `withInertTurns` in `src/agents/tool-results.ts`.
  */
 export function sanitizeDisplayName(name: string): string {
   return sanitizeSlackText(name).replace(/\s+/g, " ").trim();

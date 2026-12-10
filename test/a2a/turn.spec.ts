@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  inertTurns,
   renderTurn,
   slackTsToIso,
   turnAuthorId,
@@ -182,6 +183,54 @@ describe("renderTurn", () => {
     const out = renderTurn(body, ctx);
     expect(performance.now() - started).toBeLessThan(1_000);
     expect(bodyOf(out)).toBe(body);
+  });
+});
+
+describe("inertTurns", () => {
+  it("escapes lookalikes in every string of a tool result, however deep", () => {
+    // The plain decoy, where every `<` opens a lookalike; the nested ones are
+    // covered below.
+    const decoy = DECOYS[0];
+    const result = inertTurns({
+      agents: [{ name: "deploybot", displayName: decoy, channels: [decoy] }],
+      note: decoy
+    });
+    const text = JSON.stringify(result);
+    expect(openTags(text)).toEqual([]);
+    expect(closeTags(text)).toEqual([]);
+    // Inert, not cut: the escaped string still carries every byte it had.
+    expect(result).toMatchObject({
+      agents: [{ name: "deploybot", displayName: decoy.replace(/</g, "&lt;") }]
+    });
+  });
+
+  it("escapes every decoy, keys included, and is a fixed point", () => {
+    for (const decoy of DECOYS) {
+      const once = inertTurns({ [decoy]: [decoy, { deeper: decoy }] });
+      const text = JSON.stringify(once);
+      expect(openTags(text), decoy).toEqual([]);
+      expect(closeTags(text), decoy).toEqual([]);
+      expect(inertTurns(once)).toEqual(once);
+    }
+  });
+
+  it("returns everything that is not a string, array or plain object as it is", () => {
+    const date = new Date(0);
+    expect(inertTurns(42)).toBe(42);
+    expect(inertTurns(null)).toBeNull();
+    expect(inertTurns(undefined)).toBeUndefined();
+    expect(inertTurns(true)).toBe(true);
+    expect(inertTurns(date)).toBe(date);
+    expect(inertTurns({ ok: true, n: 3, none: null })).toEqual({
+      ok: true,
+      n: 3,
+      none: null
+    });
+  });
+
+  it("leaves text that holds no lookalike untouched", () => {
+    const plain = { displayName: "Deploy Bot <turnip> 3 < 4", tags: ["a<b"] };
+    expect(inertTurns(plain)).toEqual(plain);
   });
 });
 

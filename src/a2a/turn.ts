@@ -47,9 +47,10 @@ function escAttr(value: string): string {
 }
 
 /**
- * Neutralize any `<turn …>` / `</turn>` lookalike in user body text so a
- * crafted message cannot inject gate-authored provenance wrappers into model
- * context.
+ * Neutralize any `<turn …>` / `</turn>` lookalike in text bound for a model's
+ * context, so nothing outside the gate can inject a provenance wrapper there:
+ * a turn's body (see {@link renderTurn}), and every string a gate tool returns
+ * (see {@link inertTurns}).
  *
  * It **escapes** rather than deletes, and that is the security property, not a
  * matter of taste. Deleting a match closes the gap it leaves, so the text on
@@ -76,8 +77,40 @@ function escAttr(value: string): string {
  * it matches nothing — so the tidier form burns ~1.5s of Worker CPU on it
  * against this one's ~0.2ms. Keep one run variable.
  */
-function sanitizeBody(text: string): string {
+export function escapeTurnLookalikes(text: string): string {
   return text.replace(/<(?=\s*(?:\/\s*)?turn(?![\w.:-]))/gi, "&lt;");
+}
+
+/**
+ * A tool result with every `<turn` lookalike in it escaped, however deep: each
+ * string, each key, through arrays and plain objects. Anything else (numbers,
+ * booleans, null, a non-plain object) is returned as it is.
+ *
+ * A tool result reaches a model as text just as a turn does, and some of what
+ * it carries was chosen outside the gate — a custom agent's display name comes
+ * off the agent's own card, unless the admin overrides it. Escaping the whole
+ * result rather than the fields known to be external keeps a field or tool
+ * added later covered without anyone having to remember it, and costs nothing
+ * on text that holds no lookalike, which is all legitimate text.
+ */
+export function inertTurns(value: unknown): unknown {
+  if (typeof value === "string") return escapeTurnLookalikes(value);
+  if (Array.isArray(value)) return value.map(inertTurns);
+  if (isPlainObject(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [
+        escapeTurnLookalikes(k),
+        inertTurns(v)
+      ])
+    );
+  }
+  return value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== "object") return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 /** Convert a Slack message ts (`"1719331800.123456"`) to an ISO-8601 instant. */
@@ -96,14 +129,14 @@ export function renderTurn(text: string, ctx: TurnContext): string {
     ` id="${escAttr(ctx.author.id)}"` +
     ` channel="${escAttr(ctx.channel)}"` +
     ` at="${escAttr(ctx.at)}">` +
-    `${sanitizeBody(text)}</turn>`
+    `${escapeTurnLookalikes(text)}</turn>`
   );
 }
 
 /**
  * The Slack user id of a turn's author, read back off a wrapper this
  * gate rendered — or null for text that does not open with one. Only the
- * leading wrapper counts, and {@link sanitizeBody} escapes every lookalike the
+ * leading wrapper counts, and {@link escapeTurnLookalikes} escapes every lookalike the
  * body could contribute, so the one this reads is the gate's own.
  */
 export function turnAuthorId(text: string): string | null {

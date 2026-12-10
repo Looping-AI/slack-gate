@@ -32,6 +32,7 @@ import {
 import { DEFAULT_TASK_DEADLINE_SECONDS } from "@/config";
 import { SHARED_INFRA_ROOTS } from "@/a2a/endpoint";
 import { hasSlackBroadcast, sanitizeDisplayName } from "@/util/slack-text";
+import { withInertTurns } from "@/agents/tool-results";
 import {
   buildAvatarPrompt,
   buildAgentAvatarPrompt,
@@ -117,8 +118,12 @@ async function present(a: AgentRow): Promise<ToolResult> {
  * Reject a caller-chosen display name that carries a channel-wide mention, in
  * either spelling (`<!channel>` or a plain `@channel`). The model-layer writers
  * neutralize such a name unconditionally, which is what keeps card-derived names
- * safe; here — where a human picked the name through the admin — refusing beats
- * silently storing a name that reads differently than they asked for.
+ * free of one; here — where a human picked the name through the admin — refusing
+ * beats silently storing a name that reads differently than they asked for.
+ *
+ * Channel-wide mentions are all this and the writers guard against. A name read
+ * back by a model is a different sink, covered where this tool set is built
+ * (see `withInertTurns`).
  */
 function ensureNoBroadcastName(displayName?: string): ToolResult | null {
   if (displayName !== undefined && hasSlackBroadcast(displayName)) {
@@ -658,7 +663,7 @@ export function buildAdminTools(deps: AdminToolDeps): ToolSet {
     "can host a verified agent. Shared platform roots (workers.dev, etc.) are " +
     "permanently blocked regardless. An empty list disables all remote agents.";
 
-  return {
+  return withInertTurns({
     agents_read: tool({
       description: "List or look up agents. Omit `name` to list all.",
       inputSchema: z.object({
@@ -866,5 +871,5 @@ export function buildAdminTools(deps: AdminToolDeps): ToolSet {
       }),
       execute: (args) => selfSetDisplayName(args)
     })
-  };
+  });
 }

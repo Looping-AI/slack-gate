@@ -9,6 +9,7 @@ import {
 } from "@/db/models/agents";
 import { getAdminChannelId } from "@/db/models/app-configs";
 import { getSlackUser } from "@/db/models/users";
+import { withInertTurns } from "@/agents/tool-results";
 
 /**
  * Onboarding concierge tools — a single consolidated, **read-only** `directory_read`
@@ -133,7 +134,7 @@ export async function triggerReconcile(): Promise<ToolResult> {
 export function buildOnboardingTools(deps: {
   caller: () => Promise<UserAuthContext | null>;
 }): ToolSet {
-  return {
+  return withInertTurns({
     directory_read: tool({
       description:
         "Read-only directory lookups for routing and status. " +
@@ -151,5 +152,5 @@ export function buildOnboardingTools(deps: {
       inputSchema: z.object({}),
       execute: () => triggerReconcile()
     })
-  };
+  });
 }
