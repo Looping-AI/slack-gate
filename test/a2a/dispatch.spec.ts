@@ -1115,6 +1115,32 @@ describe("joinAgentTask (remote)", () => {
     return (await getHitlForm(requestId))!;
   }
 
+  /**
+   * The `<turn>` an answer was taken in. Bea and #general have no rows, so a
+   * send that resolved its own would name U1 in C1 instead.
+   */
+  const ANSWER_TURN = {
+    author: { id: "U1", label: "Bea" },
+    channel: "general",
+    at: "2026-01-01T00:00:00.000Z"
+  };
+
+  it("sends the answer in the turn it was taken in", async () => {
+    const posts: RemotePost[] = [];
+    stubRemote(posts);
+    await suspendForInput(TOKEN);
+    const form = await answerable("req-turn");
+
+    await resumeAgentTask(form, {
+      answers: { q1: { optionIds: ["q1.o1"] } },
+      answeredBy: "U1",
+      turn: ANSWER_TURN
+    });
+    expect(partsText(posts[0].message.parts)).toMatch(
+      /^<turn from="Bea" id="U1" channel="general" at="2026-01-01T00:00:00\.000Z">/
+    );
+  });
+
   /** Record the row's status as each send reaches the agent. */
   function statusAtSend(): string[] {
     const seen: string[] = [];
@@ -1143,7 +1169,8 @@ describe("joinAgentTask (remote)", () => {
     expect(
       await resumeAgentTask(form, {
         answers: { q1: { optionIds: ["q1.o1"] } },
-        answeredBy: "U1"
+        answeredBy: "U1",
+        turn: ANSWER_TURN
       })
     ).toBe("resumed");
     expect(seen).toEqual(["pending"]);
@@ -1161,7 +1188,8 @@ describe("joinAgentTask (remote)", () => {
     expect(
       await resumeAgentTask(form, {
         answers: { q1: { optionIds: ["q1.o1"] } },
-        answeredBy: "U1"
+        answeredBy: "U1",
+        turn: ANSWER_TURN
       })
     ).toBe("refused");
     expect((await getAgentTaskByToken(TOKEN))?.status).toBe("awaiting-input");
@@ -1187,7 +1215,8 @@ describe("joinAgentTask (remote)", () => {
     expect(
       await resumeAgentTask(form!, {
         answers: { q1: { optionIds: ["q1.o1"] } },
-        answeredBy: "U1"
+        answeredBy: "U1",
+        turn: ANSWER_TURN
       })
     ).toBe("resumed");
     expect((await getAgentTaskByToken(TOKEN))?.status).toBe("pending");

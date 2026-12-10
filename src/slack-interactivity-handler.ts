@@ -24,6 +24,7 @@ import {
   TASK_ENDED_NOTE
 } from "@/a2a/notifications/hitl";
 import {
+  answerTurnContext,
   resumeAgentTask,
   type HitlSubmission,
   type ResumeOutcome
@@ -346,7 +347,11 @@ async function handleBlockActions(
       if (!answers) continue;
       await answerHitl(
         control.requestId,
-        { answers, answeredBy: payload.userId },
+        {
+          answers,
+          answeredBy: payload.userId,
+          turn: await answerTurnContext(row.channelId, payload.userId)
+        },
         payload.messageBlocks
       );
       continue;
@@ -470,13 +475,17 @@ async function submitForm(
   }
   const request = row.requestJson;
   const values = payload.values ?? [];
+  // What the answers will be sent in: checked at this size, and sent in it.
+  const turn = await answerTurnContext(row.channelId, userId);
   const send = (answers: Record<string, HitlAnswer>) => {
-    ctx.waitUntil(answerHitl(row.requestId, { answers, answeredBy: userId }));
+    ctx.waitUntil(
+      answerHitl(row.requestId, { answers, answeredBy: userId, turn })
+    );
     return close();
   };
 
   if (meta.p === undefined) {
-    const errors = formErrors(request, values);
+    const errors = formErrors(request, values, turn);
     if (errors) return Response.json({ response_action: "errors", errors });
     const answers = formAnswers(request, values);
     return answers ? send(answers) : close();
@@ -490,6 +499,7 @@ async function submitForm(
   const errors = formErrors(
     request,
     values,
+    turn,
     answersFor(kept, idsAt(request, pages.slice(0, meta.p).flat()), true)
   );
   if (errors) return Response.json({ response_action: "errors", errors });

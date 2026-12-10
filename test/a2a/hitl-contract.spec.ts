@@ -119,15 +119,24 @@ describe("the gate's half of the contract", () => {
     // asserting against is the one that will actually run.
     const reply = readHumanReply(
       sent(
-        buildHitlResponseParts({ request, answeredBy: "U123", answers }),
+        buildHitlResponseParts({
+          request,
+          answeredBy: "U123",
+          answers,
+          turn: {
+            author: { id: "U123", label: "Ada" },
+            channel: "general",
+            at: "2026-01-01T00:00:00.000Z"
+          }
+        }),
         Role.ROLE_USER
       )
     );
 
-    expect(reply).toEqual({
-      kind: "answer",
-      requestId: "r-1",
-      answer: { answeredBy: "U123", answers }
+    expect(reply).toMatchObject({ kind: "answer", requestId: "r-1" });
+    expect(reply?.kind === "answer" ? reply.answer : undefined).toEqual({
+      answeredBy: "U123",
+      answers
     });
   });
 

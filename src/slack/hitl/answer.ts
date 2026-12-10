@@ -6,6 +6,7 @@ import {
   type HitlAnswer
 } from "@dynamicagents/g2a-protocol";
 import { answersText, type HitlRequest } from "@/a2a/hitl";
+import { renderTurn, type TurnContext } from "@/a2a/turn";
 import { isRecord } from "@/util/json";
 import {
   BACK_ACTION,
@@ -198,13 +199,15 @@ const encoder = new TextEncoder();
  * Every question needs an answer: a pick, or words. Slack enforces a required
  * input only by its being empty, so words that are only whitespace are caught
  * here. Then the text part the answers are sent with — {@link answersText}, the
- * labels and headings beside the words — is held to the bound the agent holds
- * a message's text to, with `earlier` the answers a paged form's earlier pages
- * hold: each page is held to what it brings the total to.
+ * labels and headings beside the words, in the `<turn>` of `turn` — is held to
+ * the bound the agent holds a message's text to, with `earlier` the answers a
+ * paged form's earlier pages hold: each page is held to what it brings the
+ * total to.
  */
 export function formErrors(
   request: HitlRequest,
   values: readonly SlackViewStateValue[],
+  turn: TurnContext,
   earlier: Record<string, HitlAnswer> = {}
 ): Record<string, string> | undefined {
   const errors: Record<string, string> = {};
@@ -229,8 +232,9 @@ export function formErrors(
   if (
     answers &&
     where &&
-    encoder.encode(answersText(request, { ...earlier, ...answers }))
-      .byteLength > MAX_MESSAGE_TEXT_BYTES
+    encoder.encode(
+      renderTurn(answersText(request, { ...earlier, ...answers }), turn)
+    ).byteLength > MAX_MESSAGE_TEXT_BYTES
   ) {
     return {
       [where]: "These answers are too long to send — please shorten them."

@@ -32,7 +32,13 @@ import {
   getPublicUrl,
   isAdminChannel
 } from "@/db/models/app-configs";
-import { renderTurn, turnContextFromPayload } from "@/a2a/turn";
+import {
+  renderTurn,
+  turnContextFromPayload,
+  type TurnContext
+} from "@/a2a/turn";
+import { getSlackChannelName } from "@/db/models/channels";
+import { getSlackUser } from "@/db/models/users";
 import { isDmChannel } from "@/router/resolve";
 import {
   adminIdentity,
@@ -532,6 +538,11 @@ export interface HitlSubmission {
   answeredBy: string;
   /** One per question id. */
   answers: Record<string, HitlAnswer>;
+  /**
+   * The `<turn>` the answers are sent in ({@link answerTurnContext}), resolved
+   * once when they were taken, so a form is sent at the size it was checked at.
+   */
+  turn: TurnContext;
 }
 
 /**
@@ -685,8 +696,29 @@ const RESUME_ACCEPT_TIMEOUT_MS = 5_000;
 export type ResumeOutcome = "resumed" | "refused" | "undelivered";
 
 /**
+ * The `<turn>` an answer is sent in: whoever answered, where the question was
+ * asked, and now. Resolved the way a message's author and channel are, falling
+ * back to the ids.
+ */
+export async function answerTurnContext(
+  channelId: string,
+  answeredBy: string
+): Promise<TurnContext> {
+  const [user, channelName] = await Promise.all([
+    getSlackUser(answeredBy),
+    getSlackChannelName(channelId)
+  ]);
+  return {
+    author: { id: answeredBy, label: user?.displayName ?? answeredBy },
+    channel: channelName ?? channelId,
+    at: new Date().toISOString()
+  };
+}
+
+/**
  * Resume a parked task with a human's answer. Anyone in the thread may answer:
- * being in the channel is the permission, for an answer as for a request.
+ * being in the channel is the permission, for an answer as for a request. So
+ * the answer goes in a `<turn>` naming whoever gave it, as every turn does.
  *
  * A failure that could be transient is retried after each of
  * {@link RESUME_RETRY_DELAYS_MS}. That is safe because the `messageId` is the same
