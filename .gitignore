@@ -148,8 +148,8 @@ dist
 .dev.vars
 .dev.vars*
 
-# Cloudflare API credentials for scripts/cf.mjs (kept out of wrangler's dotenv
-# so the token is never loaded into the Worker env — cf.mjs reads it directly).
+# Cloudflare API credentials for `npm run cf`, the cloudflare-inspect skill's script
+# (kept out of wrangler's dotenv so the token is never loaded into the Worker env).
 .cf.env
 
 !.env.example

@@ -177,5 +177,5 @@ Slack Web API  (reply posted back)
 
 Deploy with `npx wrangler deploy`. Local development is `npx wrangler dev`; `npm run check`
 runs types, format, lint and typecheck, and `npm test` runs the vitest suite against
-workerd. `npm run cf` is a credential-redacting Cloudflare API proxy for inspecting the
-deployed Worker — see `AGENTS.md`.
+workerd. `npm run cf` inspects the deployed Worker through the
+`cloudflare-inspect` skill; see `AGENTS.md`.
