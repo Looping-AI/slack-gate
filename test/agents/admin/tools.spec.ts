@@ -321,6 +321,83 @@ describe("admin tools — per-agent task deadline", () => {
   });
 });
 
+describe("admin tools — per-agent context scope", () => {
+  /** The `contextScope` an `agents_read` result reports. */
+  function readScope(result: unknown): unknown {
+    return (result as { agents: Array<{ contextScope: unknown }> }).agents[0]
+      .contextScope;
+  }
+
+  it("defaults to channel and surfaces it on read", async () => {
+    await agentsCreate(deps(), {
+      name: "scope-default-agent",
+      a2aEndpoint: "https://example.com/scope-default-agent",
+      tenantId: "main",
+      notifyOn: "mention"
+    });
+    expect((await getAgent("scope-default-agent"))?.contextScope).toBe(
+      "channel"
+    );
+    expect(readScope(await agentsRead({ name: "scope-default-agent" }))).toBe(
+      "channel"
+    );
+  });
+
+  it("stores a chosen scope, changes it, and leaves it alone when omitted", async () => {
+    const d = deps();
+    const created = (await agentsCreate(d, {
+      name: "scope-set-agent",
+      a2aEndpoint: "https://example.com/scope-set-agent",
+      tenantId: "main",
+      notifyOn: "mention",
+      contextScope: "thread"
+    })) as { agent: { contextScope: string } };
+    expect(created.agent.contextScope).toBe("thread");
+
+    const updated = (await agentsUpdate(d, {
+      name: "scope-set-agent",
+      contextScope: "agent"
+    })) as { agent: { contextScope: string } };
+    expect(updated.agent.contextScope).toBe("agent");
+
+    await agentsUpdate(d, { name: "scope-set-agent", enabled: false });
+    expect((await getAgent("scope-set-agent"))?.contextScope).toBe("agent");
+  });
+
+  it("refuses a built-in agent", async () => {
+    expect(
+      await agentsUpdate(deps(), { name: "admin", contextScope: "agent" })
+    ).toHaveProperty("error");
+    expect((await getAgent("admin"))?.contextScope).toBe("channel");
+  });
+
+  it("offers agent, channel and thread, and nothing narrower than a thread", () => {
+    const tools = buildAdminTools(deps());
+    for (const name of ["agents_create", "agents_update"] as const) {
+      const schema = tools[name].inputSchema as unknown as {
+        safeParse(value: unknown): { success: boolean };
+      };
+      const base =
+        name === "agents_create"
+          ? {
+              name: "x",
+              a2aEndpoint: "https://example.com/x",
+              tenantId: "main",
+              notifyOn: "mention"
+            }
+          : { name: "x" };
+      for (const scope of ["agent", "channel", "thread"]) {
+        expect(schema.safeParse({ ...base, contextScope: scope }).success).toBe(
+          true
+        );
+      }
+      expect(
+        schema.safeParse({ ...base, contextScope: "message" }).success
+      ).toBe(false);
+    }
+  });
+});
+
 describe("admin tools — agents_delete and agents_repin", () => {
   /** deps whose verifier reports whatever `kid` the card is meant to name. */
   function depsWithKid(kid: string): AdminToolDeps {

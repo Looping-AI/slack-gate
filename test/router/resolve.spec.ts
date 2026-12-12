@@ -20,13 +20,13 @@ beforeEach(async () => {
 
   // Custom agents: weather is mention-only, sales is a channel_messages co-worker.
   await env.DB.prepare(
-    "INSERT OR IGNORE INTO agents (name, kind, enabled, a2a_endpoint, tenant_id, notify_on, task_deadline_seconds) VALUES ('weather','remote',1,'https://example.com/weather','main','mention',3600)"
+    "INSERT OR IGNORE INTO agents (name, kind, enabled, a2a_endpoint, tenant_id, notify_on, task_deadline_seconds, context_scope) VALUES ('weather','remote',1,'https://example.com/weather','main','mention',3600, 'channel')"
   ).run();
   await env.DB.prepare(
-    "INSERT OR IGNORE INTO agents (name, kind, enabled, a2a_endpoint, tenant_id, notify_on, task_deadline_seconds) VALUES ('sales','remote',1,'https://example.com/sales','main','channel_messages',3600)"
+    "INSERT OR IGNORE INTO agents (name, kind, enabled, a2a_endpoint, tenant_id, notify_on, task_deadline_seconds, context_scope) VALUES ('sales','remote',1,'https://example.com/sales','main','channel_messages',3600, 'channel')"
   ).run();
   await env.DB.prepare(
-    "INSERT OR IGNORE INTO agents (name, kind, enabled, a2a_endpoint, tenant_id, notify_on, task_deadline_seconds) VALUES ('off','remote',0,'https://example.com/off','main','channel_messages',3600)"
+    "INSERT OR IGNORE INTO agents (name, kind, enabled, a2a_endpoint, tenant_id, notify_on, task_deadline_seconds, context_scope) VALUES ('off','remote',0,'https://example.com/off','main','channel_messages',3600, 'channel')"
   ).run();
 
   // C_WEATHER → weather (mention) only. C_MULTI → weather + sales.

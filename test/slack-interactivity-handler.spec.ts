@@ -307,7 +307,8 @@ async function seedParkedRequest(
     messageTs: "1700.1",
     replyThreadTs: "1700.1",
     eventId: "Ev1",
-    startedBy: "U1"
+    startedBy: "U1",
+    contextId: "ctx-1"
   });
   await suspendForInput("tok-1");
   await createHitlForm({

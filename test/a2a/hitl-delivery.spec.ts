@@ -134,7 +134,8 @@ beforeEach(async () => {
     messageTs: "1700.1",
     replyThreadTs: "1700.1",
     eventId: "Ev1",
-    startedBy: STARTER
+    startedBy: STARTER,
+    contextId: "ctx-1"
   });
 });
 
@@ -431,8 +432,8 @@ describe("deliverTaskToSlack — a prompt tags whoever started the task", () => 
     // migration — worth posting without a ping rather than not posting. That the
     // rebuild is what puts the value there is `0023-agent-tasks-started-by.spec`.
     await env.DB.prepare(
-      `INSERT INTO agent_tasks (token, task_id, agent_name, channel_id, message_ts, reply_thread_ts, event_id, started_by)
-       VALUES ('tok-legacy', 'task-1', 'remoteagent', 'C1', '1700.1', '1700.1', 'Ev-legacy', ?)`
+      `INSERT INTO agent_tasks (token, task_id, agent_name, channel_id, message_ts, reply_thread_ts, event_id, started_by, context_id)
+       VALUES ('tok-legacy', 'task-1', 'remoteagent', 'C1', '1700.1', '1700.1', 'Ev-legacy', ?, 'ctx-1')`
     )
       .bind(STARTED_BY_UNKNOWN)
       .run();
@@ -459,7 +460,8 @@ describe("deliverTaskToSlack — a prompt tags whoever started the task", () => 
         messageTs: "1700.1",
         replyThreadTs: "1700.1",
         eventId: "Ev-feed",
-        startedBy: STARTED_BY_PROCESS
+        startedBy: STARTED_BY_PROCESS,
+        contextId: "ctx-1"
       });
 
       await deliverUnstarted("tok-feed", requestId, STARTED_BY_PROCESS, task);

@@ -104,7 +104,8 @@ async function seedTask(token: string, taskId: string | null): Promise<void> {
     messageTs: "1700.1",
     replyThreadTs: null,
     eventId: "Ev1",
-    startedBy: "U1"
+    startedBy: "U1",
+    contextId: "ctx-1"
   });
 }
 

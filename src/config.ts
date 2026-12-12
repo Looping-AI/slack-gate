@@ -1,4 +1,5 @@
 import type { Reconcile } from "@dynamicagents/agents-core/workflow";
+import type { ContextScope } from "@/db/schema";
 
 /**
  * Name of the one Slack channel whose members administer the agents.
@@ -127,6 +128,20 @@ export const HITL_REQUEST_TTL_SECONDS = 7 * 24 * 60 * 60;
  * the admin tools, so they keep this value for good.
  */
 export const DEFAULT_TASK_DEADLINE_SECONDS = 60 * 60;
+
+/**
+ * How far an agent's A2A `contextId` reaches when it is registered without
+ * naming one: one context, and so one session on the agent's side, per channel.
+ * The scopes themselves are `CONTEXT_SCOPES` in `src/db/schema.ts`.
+ *
+ * **The default only, and the only place it is written**, as
+ * {@link DEFAULT_TASK_DEADLINE_SECONDS} is: `agents.context_scope` has no
+ * database default, `registerAgent` writes this on every insert that names no
+ * scope, and the only `'channel'` in SQL is migration 0027's one-time backfill.
+ *
+ * Built-ins are unmodifiable through the admin tools, so they keep this value.
+ */
+export const DEFAULT_CONTEXT_SCOPE: ContextScope = "channel";
 
 /**
  * How long a completed `agent_tasks` correlation row is kept in D1 before the

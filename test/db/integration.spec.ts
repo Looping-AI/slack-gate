@@ -120,7 +120,8 @@ describe("agents — registry CRUD", () => {
       messageTs: "1700.1",
       replyThreadTs: null,
       eventId: "Ev_CASCADE",
-      startedBy: "U1"
+      startedBy: "U1",
+      contextId: "ctx-1"
     });
     await createHitlForm({
       requestId: "req-cascade",

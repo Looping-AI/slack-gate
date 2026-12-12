@@ -3,7 +3,7 @@ import { getDb } from "../client";
 import * as schema from "../schema";
 import { getAdminDisplayName, getAdminIconUrl } from "./app-configs";
 import { sanitizeDisplayName } from "@/util/slack-text";
-import { DEFAULT_TASK_DEADLINE_SECONDS } from "@/config";
+import { DEFAULT_CONTEXT_SCOPE, DEFAULT_TASK_DEADLINE_SECONDS } from "@/config";
 
 export type AgentRow = typeof schema.agents.$inferSelect;
 /**
@@ -12,6 +12,7 @@ export type AgentRow = typeof schema.agents.$inferSelect;
  */
 export type AgentKind = AgentRow["kind"];
 export type NotifyOn = AgentRow["notifyOn"];
+export type ContextScope = AgentRow["contextScope"];
 
 export interface RegisterAgentInput {
   name: string;
@@ -37,6 +38,12 @@ export interface RegisterAgentInput {
    * so no reader has to coalesce.
    */
   taskDeadlineSeconds?: number;
+  /**
+   * How far this agent's `contextId` reaches. Optional *here* only, as
+   * `taskDeadlineSeconds` is: omitted, the row is written with
+   * {@link DEFAULT_CONTEXT_SCOPE}.
+   */
+  contextScope?: ContextScope;
   /** Pinned AgentCard signing identity (custom agents; verified at registration). */
   cardSigningJku?: string | null;
   cardSigningKid?: string | null;
@@ -62,6 +69,11 @@ export interface UpdateAgentPatch {
    * agent's budget once, when it first sees the task.
    */
   taskDeadlineSeconds?: number;
+  /**
+   * New context scope. It applies to tasks started after the change: an open
+   * task keeps the `contextId` it was started with (`agent_tasks.context_id`).
+   */
+  contextScope?: ContextScope;
   cardSigningJku?: string | null;
   cardSigningKid?: string | null;
 }
@@ -100,6 +112,8 @@ export async function registerAgent(
       // chose.
       taskDeadlineSeconds:
         input.taskDeadlineSeconds ?? DEFAULT_TASK_DEADLINE_SECONDS,
+      // Written explicitly for the same reason.
+      contextScope: input.contextScope ?? DEFAULT_CONTEXT_SCOPE,
       cardSigningJku: input.cardSigningJku ?? null,
       cardSigningKid: input.cardSigningKid ?? null
     })
@@ -281,6 +295,9 @@ export async function updateAgent(
       ...(patch.notifyOn !== undefined ? { notifyOn: patch.notifyOn } : {}),
       ...(patch.taskDeadlineSeconds !== undefined
         ? { taskDeadlineSeconds: patch.taskDeadlineSeconds }
+        : {}),
+      ...(patch.contextScope !== undefined
+        ? { contextScope: patch.contextScope }
         : {}),
       ...(patch.cardSigningJku !== undefined
         ? { cardSigningJku: patch.cardSigningJku }

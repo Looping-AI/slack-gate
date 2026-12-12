@@ -16,7 +16,9 @@ import {
   resumeAgentTask,
   timeoutAgentTask,
   buildDispatchId,
-  buildAgentInstanceKey
+  buildAgentInstanceKey,
+  buildContextId,
+  contextIdFor
 } from "@/a2a/dispatch";
 import { slackTsToIso } from "@/a2a/turn";
 import type { UserAuthContext } from "@/auth";
@@ -75,6 +77,13 @@ const user = (slackUserId: string): UserAuthContext => ({
 });
 
 const ENDPOINT = "https://remote.example.com/a2a";
+
+/**
+ * The `contextId` a test hands `dispatchToAgent`, where which one it is does not
+ * matter: the workflow decides it before the dispatch (`contextIdFor`), and the
+ * dispatch sends what it is given.
+ */
+const SENT_CONTEXT = "agent=test&channel=C1";
 
 interface RemotePost {
   /** Where the request actually went — the POST target, not what was stored. */
@@ -317,10 +326,14 @@ describe("dispatchToAgent (built-in)", () => {
   }
 
   it("hands the admin's turn to its tenant in-process and accepts a task", async () => {
-    const result = await dispatchToAgent(ADMIN, {
-      ...payload("Ev-admin", "C_ORG"),
-      metadata: { agentKind: "local", tenant: "admin" }
-    });
+    const result = await dispatchToAgent(
+      ADMIN,
+      {
+        ...payload("Ev-admin", "C_ORG"),
+        metadata: { agentKind: "local", tenant: "admin" }
+      },
+      SENT_CONTEXT
+    );
     expect(result.kind).toBe("accepted");
     if (result.kind !== "accepted") return;
     expect(result.taskId.length).toBeGreaterThan(0);
@@ -337,10 +350,14 @@ describe("dispatchToAgent (built-in)", () => {
   });
 
   it("keys onboarding by its direct-message channel", async () => {
-    const result = await dispatchToAgent(ONBOARDING, {
-      ...payload("Ev-onb", "D1", "hi"),
-      metadata: { agentKind: "local", tenant: "onboarding" }
-    });
+    const result = await dispatchToAgent(
+      ONBOARDING,
+      {
+        ...payload("Ev-onb", "D1", "hi"),
+        metadata: { agentKind: "local", tenant: "onboarding" }
+      },
+      SENT_CONTEXT
+    );
     expect(result.kind).toBe("accepted");
     if (result.kind !== "accepted") return;
     const host = env.OnboardingHost.get(
@@ -351,10 +368,14 @@ describe("dispatchToAgent (built-in)", () => {
 
   it("refuses an admin dispatch from any channel but the admin channel", async () => {
     await expect(
-      dispatchToAgent(ADMIN, {
-        ...payload("Ev-stray", "C_NOT_ADMIN"),
-        metadata: { agentKind: "local", tenant: "admin" }
-      })
+      dispatchToAgent(
+        ADMIN,
+        {
+          ...payload("Ev-stray", "C_NOT_ADMIN"),
+          metadata: { agentKind: "local", tenant: "admin" }
+        },
+        SENT_CONTEXT
+      )
     ).rejects.toThrow(/names no instance/);
   });
 
@@ -423,60 +444,49 @@ describe("dispatchToAgent (remote)", () => {
     const posts: RemotePost[] = [];
     stubRemote(posts);
 
-    await dispatchToAgent(
-      {
-        name: "alpha",
-        kind: "remote",
-        a2aEndpoint: ENDPOINT,
-        tenantId: "main"
-      },
-      {
-        eventId: "Ev-alpha",
-        text: "first",
-        channelId: "C_SHARED",
-        channelName: "general",
-        threadTs: "171813.100",
-        messageTs: "171813.100",
-        user: user("U1"),
-        metadata: {
-          agentKind: "remote",
-          tenant: "main"
-        }
-      }
-    );
+    const ALPHA = {
+      name: "alpha",
+      kind: "remote" as const,
+      a2aEndpoint: ENDPOINT,
+      tenantId: "main"
+    };
+    const BETA = { ...ALPHA, name: "beta" };
+    const alphaPayload = {
+      eventId: "Ev-alpha",
+      text: "first",
+      channelId: "C_SHARED",
+      channelName: "general",
+      threadTs: "171813.100",
+      messageTs: "171813.100",
+      user: user("U1"),
+      metadata: { agentKind: "remote" as const, tenant: "main" }
+    };
+    const betaPayload = {
+      eventId: "Ev-beta",
+      text: "second",
+      channelId: "C_SHARED",
+      channelName: null,
+      threadTs: "171813.100",
+      messageTs: "171813.200",
+      user: { ...user("U2"), displayName: "Grace" },
+      metadata: { agentKind: "remote" as const, tenant: "main" }
+    };
+    // Both in one channel, under the default scope: the instance key is still
+    // what keeps two agents on one endpoint out of each other's context.
+    const alphaContext = await contextIdFor(ALPHA, "channel", alphaPayload);
+    const betaContext = await contextIdFor(BETA, "channel", betaPayload);
 
-    await dispatchToAgent(
-      {
-        name: "beta",
-        kind: "remote",
-        a2aEndpoint: ENDPOINT,
-        tenantId: "main"
-      },
-      {
-        eventId: "Ev-beta",
-        text: "second",
-        channelId: "C_SHARED",
-        channelName: null,
-        threadTs: "171813.100",
-        messageTs: "171813.200",
-        user: { ...user("U2"), displayName: "Grace" },
-        metadata: {
-          agentKind: "remote",
-          tenant: "main"
-        }
-      }
-    );
+    await dispatchToAgent(ALPHA, alphaPayload, alphaContext);
+    await dispatchToAgent(BETA, betaPayload, betaContext);
 
     expect(posts).toHaveLength(2);
     expect(posts[0].authorization?.startsWith("Bearer ")).toBe(true);
     expect(posts[1].authorization?.startsWith("Bearer ")).toBe(true);
-    expect(posts[0].message.contextId).not.toBe(posts[1].message.contextId);
-    expect(posts[0].message.contextId).toContain(
-      encodeURIComponent("remote:alpha")
-    );
-    expect(posts[1].message.contextId).toContain(
-      encodeURIComponent("remote:beta")
-    );
+    expect(posts[0].message.contextId).toBe(alphaContext);
+    expect(posts[1].message.contextId).toBe(betaContext);
+    expect(alphaContext).not.toBe(betaContext);
+    expect(alphaContext).toContain(encodeURIComponent("remote:alpha"));
+    expect(betaContext).toContain(encodeURIComponent("remote:beta"));
     // messageId is the deterministic dispatch id — a compact 19-char base36 hash
     // of {eventId}:{instanceKey}, so a retried dispatch is dedupable by the remote
     // rather than appended twice, and it leaks neither the event id nor the key.
@@ -560,7 +570,8 @@ describe("dispatchToAgent (remote)", () => {
           agentKind: "remote",
           tenant: "main"
         }
-      }
+      },
+      SENT_CONTEXT
     );
 
     expect(result.kind).toBe("error_reply");
@@ -590,7 +601,8 @@ describe("dispatchToAgent (remote)", () => {
           agentKind: "remote",
           tenant: "main"
         }
-      }
+      },
+      SENT_CONTEXT
     );
 
   it("reports a version mismatch specifically, without throwing", async () => {
@@ -657,6 +669,107 @@ describe("buildAgentInstanceKey", () => {
 });
 
 /**
+ * The `contextId` each scope gives, from one message. Literals, not references:
+ * the agent keeps a session per value, so a changed shape is a change every
+ * agent sees, and has to be typed twice to happen.
+ */
+describe("buildContextId", () => {
+  // A reply in a thread: its channel, its thread key, and its own `ts`.
+  const WHERE = { channelId: "C1", threadTs: "1700.1" };
+
+  it("gives each scope its shape, always starting with the caller's key", () => {
+    const remote = { key: "remote:alpha" };
+    expect(buildContextId(remote, "agent", WHERE)).toBe("agent=remote%3Aalpha");
+    expect(buildContextId(remote, "channel", WHERE)).toBe(
+      "agent=remote%3Aalpha&channel=C1"
+    );
+    expect(buildContextId(remote, "thread", WHERE)).toBe(
+      "agent=remote%3Aalpha&channel=C1&thread=1700.1"
+    );
+  });
+
+  it("keys a built-in by the identity the gate mints for it", () => {
+    expect(buildContextId(adminIdentity(), "channel", WHERE)).toBe(
+      "agent=admin&channel=C1"
+    );
+    expect(buildContextId(onboardingIdentity("D1"), "channel", WHERE)).toBe(
+      "agent=onboarding%3AD1&channel=C1"
+    );
+  });
+
+  it("encodes each part, so no value can spell the next part's name", () => {
+    expect(
+      buildContextId({ key: "remote:a&b=c" }, "thread", {
+        channelId: "C&1",
+        threadTs: "1=2"
+      })
+    ).toBe("agent=remote%3Aa%26b%3Dc&channel=C%261&thread=1%3D2");
+  });
+});
+
+describe("contextIdFor", () => {
+  beforeEach(async () => {
+    await setAdminChannelId("C_ORG");
+  });
+
+  const WHERE = { channelId: "C_ORG", threadTs: "1700.1" };
+
+  it("resolves the identity the agent is called as in that channel", async () => {
+    expect(
+      await contextIdFor(
+        {
+          name: "alpha",
+          kind: "remote",
+          a2aEndpoint: ENDPOINT,
+          tenantId: "main"
+        },
+        "channel",
+        WHERE
+      )
+    ).toBe("agent=remote%3Aalpha&channel=C_ORG");
+    expect(
+      await contextIdFor(
+        {
+          name: "admin",
+          kind: "local",
+          a2aEndpoint: "http://admin.local",
+          tenantId: "admin"
+        },
+        "thread",
+        WHERE
+      )
+    ).toBe("agent=admin&channel=C_ORG&thread=1700.1");
+    expect(
+      await contextIdFor(
+        {
+          name: "onboarding",
+          kind: "local",
+          a2aEndpoint: "http://onboarding.local",
+          tenantId: "onboarding"
+        },
+        "channel",
+        { channelId: "D1", threadTs: "1700.1" }
+      )
+    ).toBe("agent=onboarding%3AD1&channel=D1");
+  });
+
+  it("refuses a built-in in a channel that names no instance of it", async () => {
+    await expect(
+      contextIdFor(
+        {
+          name: "admin",
+          kind: "local",
+          a2aEndpoint: "http://admin.local",
+          tenantId: "admin"
+        },
+        "channel",
+        { channelId: "C_NOT_ADMIN", threadTs: "1700.1" }
+      )
+    ).rejects.toThrow(/names no instance/);
+  });
+});
+
+/**
  * The tenant: which agent at an endpoint a dispatch is for.
  *
  * One host serves several agents over one endpoint, so the URL alone does not
@@ -687,7 +800,8 @@ describe("dispatchToAgent (tenant)", () => {
           agentKind: "remote",
           tenant: "main"
         }
-      }
+      },
+      SENT_CONTEXT
     );
   };
 
@@ -762,7 +876,8 @@ describe("dispatchToAgent (tenant)", () => {
           agentKind: "remote",
           tenant: "main"
         }
-      }
+      },
+      SENT_CONTEXT
     );
 
     const sent = posts.at(-1);
@@ -803,7 +918,8 @@ describe("dispatchToAgent (tenant)", () => {
           agentKind: "remote",
           tenant: "main"
         }
-      }
+      },
+      SENT_CONTEXT
     );
 
     expect(posts.length).toBe(1);
@@ -840,16 +956,20 @@ describe("cancelAgentTask", () => {
       a2aEndpoint: "http://admin.local",
       tenantId: "admin"
     };
-    const accepted = await dispatchToAgent(admin, {
-      eventId: "Ev-stop",
-      text: "wait:30",
-      channelId: "C_ORG",
-      channelName: null,
-      threadTs: "1.1",
-      messageTs: "1.1",
-      user: user("U1"),
-      metadata: { agentKind: "local", tenant: "admin" }
-    });
+    const accepted = await dispatchToAgent(
+      admin,
+      {
+        eventId: "Ev-stop",
+        text: "wait:30",
+        channelId: "C_ORG",
+        channelName: null,
+        threadTs: "1.1",
+        messageTs: "1.1",
+        user: user("U1"),
+        metadata: { agentKind: "local", tenant: "admin" }
+      },
+      SENT_CONTEXT
+    );
     if (accepted.kind !== "accepted") throw new Error("not accepted");
 
     const out = await cancelAgentTask(admin, accepted.taskId, "C_ORG");
@@ -912,7 +1032,8 @@ describe("timeoutAgentTask (remote continuation)", () => {
       messageTs: "1700.1",
       replyThreadTs: "1700.1",
       eventId: "Ev-timeout",
-      startedBy: "U1"
+      startedBy: "U1",
+      contextId: CONTEXT_ID
     });
     // pending → awaiting-input: the task is suspended while the prompt is open.
     await suspendForInput(TOKEN);
@@ -1013,6 +1134,8 @@ describe("timeoutAgentTask (remote continuation)", () => {
 describe("joinAgentTask (remote)", () => {
   const TOKEN = "tok-join";
   const TASK_ID = "task-1";
+  /** What the open task was started with, as its row records it. */
+  const TASK_CONTEXT = "agent=remote%3Aalpha&channel=C1&thread=1700.1";
   const AGENT = {
     name: "alpha",
     kind: "remote" as const,
@@ -1051,7 +1174,8 @@ describe("joinAgentTask (remote)", () => {
       messageTs: "1700.1",
       replyThreadTs: "1700.1",
       eventId: "Ev-open",
-      startedBy: "U1"
+      startedBy: "U1",
+      contextId: TASK_CONTEXT
     });
   });
 
@@ -1061,13 +1185,20 @@ describe("joinAgentTask (remote)", () => {
     await suspendForInput(TOKEN);
 
     expect(
-      await joinAgentTask(AGENT, { token: TOKEN, taskId: TASK_ID }, PAYLOAD)
+      await joinAgentTask(
+        AGENT,
+        { token: TOKEN, taskId: TASK_ID, contextId: TASK_CONTEXT },
+        PAYLOAD
+      )
     ).toBe("joined");
 
     expect(posts).toHaveLength(1);
     const msg = posts[0].message;
     expect(msg.taskId).toBe(TASK_ID);
     expect(msg.referenceTaskIds).toEqual([TASK_ID]);
+    // The task's own context, as its row holds it: an agent refuses a message
+    // whose contextId is not its task's.
+    expect(msg.contextId).toBe(TASK_CONTEXT);
     // The dispatch's own id, so a retried step dedupes at the agent.
     expect(msg.messageId).toBe(await buildDispatchId("Ev-join", AGENT));
     expect(partsText(msg.parts)).toContain("one more thing");
@@ -1081,7 +1212,11 @@ describe("joinAgentTask (remote)", () => {
     const posts: RemotePost[] = [];
     stubRemote(posts);
     expect(
-      await joinAgentTask(AGENT, { token: TOKEN, taskId: null }, PAYLOAD)
+      await joinAgentTask(
+        AGENT,
+        { token: TOKEN, taskId: null, contextId: TASK_CONTEXT },
+        PAYLOAD
+      )
     ).toBe("refused");
     expect(posts).toHaveLength(0);
   });
@@ -1093,7 +1228,11 @@ describe("joinAgentTask (remote)", () => {
     await suspendForInput(TOKEN);
 
     expect(
-      await joinAgentTask(AGENT, { token: TOKEN, taskId: TASK_ID }, PAYLOAD)
+      await joinAgentTask(
+        AGENT,
+        { token: TOKEN, taskId: TASK_ID, contextId: TASK_CONTEXT },
+        PAYLOAD
+      )
     ).toBe("refused");
     expect((await getAgentTaskByToken(TOKEN))?.status).toBe("awaiting-input");
     expect(signals).toEqual([]);

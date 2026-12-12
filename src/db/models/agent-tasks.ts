@@ -57,6 +57,12 @@ export interface CreateAgentTaskInput {
    * stand-in.
    */
   startedBy: string;
+  /**
+   * The A2A `contextId` the task is started with, which its dispatch and every
+   * join then send (see the column in the schema). Required, like the column:
+   * `contextIdFor` in `src/a2a/dispatch.ts` decides it.
+   */
+  contextId: string;
 }
 
 /**
@@ -78,7 +84,8 @@ export async function createAgentTask(
       messageTs: input.messageTs,
       replyThreadTs: input.replyThreadTs,
       eventId: input.eventId,
-      startedBy: input.startedBy
+      startedBy: input.startedBy,
+      contextId: input.contextId
     })
     .onConflictDoNothing();
 }

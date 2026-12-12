@@ -173,7 +173,8 @@ beforeEach(async () => {
     messageTs: "1700.1",
     replyThreadTs: null,
     eventId: "Ev1",
-    startedBy: "U1"
+    startedBy: "U1",
+    contextId: "ctx-1"
   });
 });
 
@@ -710,7 +711,8 @@ describe("handleRemoteAgentNotification — a built-in's callback", () => {
       messageTs: "1700.1",
       replyThreadTs: null,
       eventId: `Ev-${token}`,
-      startedBy: "U1"
+      startedBy: "U1",
+      contextId: "ctx-1"
     });
   }
 
