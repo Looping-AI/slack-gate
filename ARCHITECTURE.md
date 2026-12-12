@@ -126,10 +126,11 @@ task open joins that task as its next message, and gets no 🛑, row or deadline
 the opening message's 🛑 stops the task, and the task keeps its own deadline. Only an agent
 with no task open there, or one that refuses the join, gets a new task.
 
-What a task's A2A `contextId` covers is the gate's to decide, per agent, and the agent
-keeps one session per `contextId`. Each agent's `context_scope` sets it: `agent` (one
-context for everything it is sent), `channel` (one per channel, the default) or `thread`
-(one per thread). A task records the `contextId` it started with (`agent_tasks.context_id`)
+The agent keeps one session, its message history and work in progress, per A2A
+`contextId`, so which messages share a session is the gate's to decide, per agent. Each
+agent's `context_scope` sets it: `agent` (one session across every channel), `channel` (one
+per channel, shared by its threads; the default) or `thread` (one per thread, which a later
+message in it always continues). Its long-term memory is shared by all of its sessions. A task records the `contextId` it started with (`agent_tasks.context_id`)
 and every message joining it carries that one, so changing an agent's scope never moves an
 open task. How a message finds a task to join is unaffected: that stays per thread.
 

@@ -727,11 +727,14 @@ export function buildAdminTools(deps: AdminToolDeps): ToolSet {
           .enum(CONTEXT_SCOPES)
           .optional()
           .describe(
-            "How far one conversation with this agent reaches. The agent keeps " +
-              "one conversation, with its history, per context: `agent` is one " +
-              "for everything it is sent, in every channel; `channel` is one " +
-              "per channel, shared by all of that channel's threads; `thread` " +
-              "is one per Slack thread. Omit for the default, `channel`."
+            "Which messages share one session with this agent. A session is " +
+              "the agent's message history and the work it has in progress; " +
+              "its long-term memory is separate, and shared by all of its " +
+              "sessions. `agent`: one session across every channel the agent " +
+              "is in. `channel`: one session per channel, shared by every " +
+              "thread in it. `thread`: one session per Slack thread, which a " +
+              "later message in that thread always continues, even after the " +
+              "agent has replied. Omit for the default, `channel`."
           )
       }),
       execute: (args) => agentsCreate(deps, args)
@@ -787,11 +790,14 @@ export function buildAdminTools(deps: AdminToolDeps): ToolSet {
           .enum(CONTEXT_SCOPES)
           .optional()
           .describe(
-            "Change how far one conversation with this agent reaches: " +
-              "`agent`, `channel` or `thread`, as agents_create describes. " +
-              "Omit to leave it unchanged. It applies to tasks started after " +
-              "the change: a task already open keeps its conversation. " +
-              "Conversations under the old scope do not carry into the new one."
+            "Change which messages share one session with this agent: " +
+              "`agent` (one session across every channel), `channel` (one per " +
+              "channel, shared by its threads) or `thread` (one per Slack " +
+              "thread), as agents_create describes. Omit to leave it " +
+              "unchanged. It applies to tasks started after the change: a task " +
+              "already open stays in its session. Sessions under the old scope " +
+              "are not continued under the new one; the agent's long-term " +
+              "memory carries over."
           )
       }),
       execute: (args) => agentsUpdate(deps, args)

@@ -59,17 +59,19 @@ export const slackChannels = sqliteTable(
 );
 
 /**
- * How far an agent's A2A `contextId` reaches, set per agent in
- * `agents.context_scope`. The agent keeps one session per context, so this is
- * how far one of its conversations runs:
+ * Which messages share one session with an agent, set per agent in
+ * `agents.context_scope`. The agent keeps one session, its message history and
+ * work in progress, per A2A `contextId`, and the scope decides what one
+ * `contextId` covers. The agent's long-term memory is per identity, shared by
+ * all of its sessions, and no scope changes that.
  *
- * - `agent`: one context for everything the agent is sent, in any channel.
- * - `channel`: one per channel, across its threads.
- * - `thread`: one per Slack thread. A later message in the thread is in the
- *   same context whether or not a task is still open there.
+ * - `agent`: one session across every channel the agent is in.
+ * - `channel`: one session per channel, shared by every thread in it.
+ * - `thread`: one session per Slack thread. A later message in the thread
+ *   continues it whether or not a task is still open there.
  *
- * `thread` is the narrowest there is: a context never ends inside a thread.
- * `buildContextId` in `src/a2a/dispatch.ts` spells each one.
+ * `thread` is the narrowest there is: a session never ends inside a thread.
+ * `buildContextId` in `src/a2a/dispatch.ts` spells each `contextId`.
  */
 export const CONTEXT_SCOPES = ["agent", "channel", "thread"] as const;
 export type ContextScope = (typeof CONTEXT_SCOPES)[number];
