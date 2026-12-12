@@ -59,6 +59,24 @@ export const slackChannels = sqliteTable(
 );
 
 /**
+ * Which messages share one session with an agent, set per agent in
+ * `agents.context_scope`. The agent keeps one session, its message history and
+ * work in progress, per A2A `contextId`, and the scope decides what one
+ * `contextId` covers. The agent's long-term memory is per identity, shared by
+ * all of its sessions, and no scope changes that.
+ *
+ * - `agent`: one session across every channel the agent is in.
+ * - `channel`: one session per channel, shared by every thread in it.
+ * - `thread`: one session per Slack thread. A later message in the thread
+ *   continues it whether or not a task is still open there.
+ *
+ * `thread` is the narrowest there is: a session never ends inside a thread.
+ * `buildContextId` in `src/a2a/dispatch.ts` spells each `contextId`.
+ */
+export const CONTEXT_SCOPES = ["agent", "channel", "thread"] as const;
+export type ContextScope = (typeof CONTEXT_SCOPES)[number];
+
+/**
  * Agent registry. Built-in `admin`/`onboarding` rows are seeded by
  * migrations/0001_seed_builtins.sql at deploy time.
  */
@@ -119,6 +137,14 @@ export const agents = sqliteTable(
     // path that forgets this column fails loudly instead of quietly storing an
     // hour. Rows that predate the column were backfilled once, by 0021's rebuild.
     taskDeadlineSeconds: integer("task_deadline_seconds").notNull(),
+    // How far this agent's `contextId` reaches: see {@link CONTEXT_SCOPES}.
+    //
+    // Required and without a database default, for the reason
+    // `task_deadline_seconds` gives above. The one default is
+    // `DEFAULT_CONTEXT_SCOPE` in `src/config.ts`, which `registerAgent` passes on
+    // every insert. Rows that predate the column were backfilled once, by 0027's
+    // rebuild.
+    contextScope: text("context_scope", { enum: CONTEXT_SCOPES }).notNull(),
     createdAt: timestamp("created_at"),
     updatedAt: timestamp("updated_at")
   },
@@ -233,6 +259,18 @@ export const agentTasks = sqliteTable(
     // requires the field. The rows that predate the column were backfilled once,
     // by 0023's rebuild, which is why that value exists in the table at all.
     startedBy: text("started_by").notNull(),
+    // The A2A `contextId` this task was started with. It is decided once, when
+    // the row is recorded, from the agent's `context_scope` at that moment, and
+    // it is what every message onto the task carries: the dispatch and each
+    // join. A join reads it here rather than building one, so it stays in its
+    // task's context whatever the agent's scope has become since. That has to
+    // hold exactly: an agent refuses a message whose `contextId` is not its
+    // task's.
+    //
+    // Required and without a default, as `started_by` is. Rows that predate the
+    // column were backfilled once, by 0028's rebuild, with what the gate had
+    // sent for them.
+    contextId: text("context_id").notNull(),
     // `pending` until a terminal callback posts (or classifies no-reply) and marks
     // it `completed`. `awaiting-input` is the parked state while a human-in-the-loop
     // prompt is open (see `hitl_forms`): the row is non-terminal (so the fan-out

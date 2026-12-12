@@ -126,6 +126,14 @@ task open joins that task as its next message, and gets no 🛑, row or deadline
 the opening message's 🛑 stops the task, and the task keeps its own deadline. Only an agent
 with no task open there, or one that refuses the join, gets a new task.
 
+The agent keeps one session, its message history and work in progress, per A2A
+`contextId`, so which messages share a session is the gate's to decide, per agent. Each
+agent's `context_scope` sets it: `agent` (one session across every channel), `channel` (one
+per channel, shared by its threads; the default) or `thread` (one per thread, which a later
+message in it always continues). Its long-term memory is shared by all of its sessions. A task records the `contextId` it started with (`agent_tasks.context_id`)
+and every message joining it carries that one, so changing an agent's scope never moves an
+open task. How a message finds a task to join is unaffected: that stays per thread.
+
 At the other end, one message wakes at most **99 agents** (`MAX_WOKEN_AGENTS`). The
 `ReactionWorkflow` stops each woken agent at its own deadline by spending a leg of its
 budget loop per distinct expiry, besides the first leg, which ends at the delivery-retry
@@ -141,15 +149,15 @@ name are woken, the rest are skipped, and the thread is told so.
 Registry state lives in **D1** (`da-registry`, bound as `DB`), schema in `src/db/schema.ts`
 and migrations in `migrations/` (drizzle-generated; `npm run db:generate`).
 
-| Table               | Purpose                                                                                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `slack_users`       | Slack user profiles and permission flags — `is_org_admin` is admin-channel membership, written by the lifecycle workflow and by reconcile                          |
-| `slack_channels`    | Channel ids and names seen by the gate                                                                                                                             |
-| `agents`            | The agent registry — kind (`local`/`remote`), tenant, endpoint, card signing pin, `notify_on`, `task_deadline_seconds` (per-agent reply budget, 1 hour by default) |
-| `agent_channels`    | Which agents are allowed on which channels                                                                                                                         |
-| `agent_tasks`       | Correlation rows tying an A2A task back to its Slack message                                                                                                       |
-| `hitl_forms`        | Human-in-the-loop prompts: the form asked, its answers, each person's progress through a paged form, and its TTL                                                   |
-| `workspace_configs` | The deployment's key/value config — team anchor, public URL, admin channel, agent domains, the admin's own name and avatar (`src/db/models/app-configs.ts`)        |
+| Table               | Purpose                                                                                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slack_users`       | Slack user profiles and permission flags — `is_org_admin` is admin-channel membership, written by the lifecycle workflow and by reconcile                                                                                                   |
+| `slack_channels`    | Channel ids and names seen by the gate                                                                                                                                                                                                      |
+| `agents`            | The agent registry — kind (`local`/`remote`), tenant, endpoint, card signing pin, `notify_on`, `task_deadline_seconds` (per-agent reply budget, 1 hour by default), `context_scope` (how far its A2A context reaches, `channel` by default) |
+| `agent_channels`    | Which agents are allowed on which channels                                                                                                                                                                                                  |
+| `agent_tasks`       | Correlation rows tying an A2A task back to its Slack message                                                                                                                                                                                |
+| `hitl_forms`        | Human-in-the-loop prompts: the form asked, its answers, each person's progress through a paged form, and its TTL                                                                                                                            |
+| `workspace_configs` | The deployment's key/value config — team anchor, public URL, admin channel, agent domains, the admin's own name and avatar (`src/db/models/app-configs.ts`)                                                                                 |
 
 Per-agent conversation history and memory are **not** in D1 — a built-in's live in
 its step agent's own SQLite storage, where core compacts history past a threshold

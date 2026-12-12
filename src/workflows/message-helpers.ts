@@ -7,6 +7,7 @@ import { buildUserAuthContext } from "@/auth";
 import { env } from "cloudflare:workers";
 import {
   cancelAgentTask,
+  contextIdFor,
   dispatchToAgent,
   joinAgentTask,
   type DispatchAgentRef,
@@ -17,6 +18,7 @@ import {
 } from "@/a2a/dispatch";
 import { InvalidEndpointError } from "@/a2a/endpoint";
 import {
+  getAgentTaskByToken,
   getOpenAgentTaskInThread,
   getPendingAgentTasksByEventId,
   markAgentTaskCanceled,
@@ -24,7 +26,7 @@ import {
   STARTED_BY_PROCESS,
   type AgentTaskRow
 } from "@/db/models/agent-tasks";
-import { getAgent } from "@/db/models/agents";
+import { getAgent, type ContextScope } from "@/db/models/agents";
 import { closeOpenHitlPrompts } from "@/a2a/notifications/hitl";
 import { renderEditDiff } from "@/util/text-diff";
 import { addReaction, postReply } from "@/wrappers/slack";
@@ -60,6 +62,13 @@ function agentUnreachableText(agentName: string, error: string): string {
 // One agent's resolved dispatch target (must be Rpc.Serializable).
 export interface AgentPlan {
   agent: DispatchAgentRef;
+  /**
+   * The agent's `context_scope` as the handler read it, which decides the
+   * `contextId` a task this message starts is given ({@link taskContextId}).
+   * Not on {@link DispatchAgentRef}: nothing else that calls an agent builds a
+   * context.
+   */
+  contextScope: ContextScope;
   text: string;
   /** Channel display name, resolved once in resolveMessage for the fan-out. */
   channelName: string | null;
@@ -143,6 +152,7 @@ export async function resolveMessage(
       a2aEndpoint: t.agent.a2aEndpoint,
       tenantId: t.agent.tenantId
     },
+    contextScope: t.agent.contextScope,
     text: feedText(p),
     channelName: t.channelName,
     user
@@ -168,10 +178,19 @@ export async function resolveMessage(
  */
 export async function dispatchMessage(
   p: MessageWorkflowParams,
-  plan: AgentPlan
+  plan: AgentPlan,
+  token: string
 ): Promise<DispatchResult> {
+  // The `contextId` goes out as `record-tasks` stored it on the task's row, so
+  // the row and the agent agree on it by construction.
+  const row = await getAgentTaskByToken(token);
+  if (!row) throw new Error(`BUG: no task row recorded for ${token}`);
   try {
-    return await dispatchToAgent(plan.agent, payloadFor(p, plan));
+    return await dispatchToAgent(
+      plan.agent,
+      payloadFor(p, plan),
+      row.contextId
+    );
   } catch (err) {
     if (err instanceof InvalidEndpointError) {
       // Policy rejection — not transient, so don't let the step retry.
@@ -188,7 +207,11 @@ export async function dispatchMessage(
   }
 }
 
-/** The thread a message belongs to, as dispatch keys its A2A context. */
+/**
+ * The thread a message belongs to: its thread, or its own `ts` when it is
+ * top-level. A later message in the thread joins an open task by it, and a
+ * `thread`-scoped agent's context is keyed on it.
+ */
 export function threadKeyOf(
   p: Pick<MessageWorkflowParams, "threadTs" | "ts">
 ): string {
@@ -204,6 +227,18 @@ const ACCEPT_WAIT_MS = 45_000;
 const ACCEPT_POLL_MS = 500;
 
 /**
+ * The `contextId` a task this message starts for `plan`'s agent is given, from
+ * the agent's scope. `record-tasks` stores it on the task's row, and from then
+ * on the row is what decides it (see `agent_tasks.context_id`).
+ */
+export function taskContextId(
+  p: MessageWorkflowParams,
+  plan: AgentPlan
+): Promise<string> {
+  return contextIdFor(plan.agent, plan.contextScope, payloadFor(p, plan));
+}
+
+/**
  * The open task each plan's agent already has in this message's thread, or
  * `null` where it has none: the message joins those, and starts a task only
  * for the rest. A task still waiting on its accept (no task id yet) is waited
@@ -213,7 +248,9 @@ const ACCEPT_POLL_MS = 500;
 export async function openTasksFor(
   p: MessageWorkflowParams,
   plans: AgentPlan[]
-): Promise<(Pick<AgentTaskRow, "token" | "taskId" | "eventId"> | null)[]> {
+): Promise<
+  (Pick<AgentTaskRow, "token" | "taskId" | "eventId" | "contextId"> | null)[]
+> {
   const threadKey = threadKeyOf(p);
   return Promise.all(
     plans.map(async (plan) => {
@@ -226,7 +263,12 @@ export async function openTasksFor(
         );
         if (!row) return null;
         if (row.taskId) {
-          return { token: row.token, taskId: row.taskId, eventId: row.eventId };
+          return {
+            token: row.token,
+            taskId: row.taskId,
+            eventId: row.eventId,
+            contextId: row.contextId
+          };
         }
         if (Date.now() >= deadline) return null;
         await scheduler.wait(ACCEPT_POLL_MS);
@@ -243,7 +285,7 @@ export async function openTasksFor(
 export async function joinMessage(
   p: MessageWorkflowParams,
   plan: AgentPlan,
-  row: Pick<AgentTaskRow, "token" | "taskId">
+  row: Pick<AgentTaskRow, "token" | "taskId" | "contextId">
 ): Promise<JoinOutcome> {
   try {
     return await joinAgentTask(plan.agent, row, payloadFor(p, plan));

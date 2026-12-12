@@ -157,7 +157,8 @@ describe("hitl-forms model", () => {
         messageTs: "1700.1",
         replyThreadTs: "1700.1",
         eventId: `Ev-${token}`,
-        startedBy: "U1"
+        startedBy: "U1",
+        contextId: "ctx-1"
       });
       await suspendForInput(token);
     }
@@ -197,7 +198,8 @@ describe("hitl-forms model", () => {
         messageTs: "1700.1",
         replyThreadTs: "1700.1",
         eventId: "Ev-work",
-        startedBy: "U1"
+        startedBy: "U1",
+        contextId: "ctx-1"
       });
       await createHitlForm(input("req-work", { token: "tok-work" }));
       await claimHitlAnswer("req-work", {
@@ -345,7 +347,8 @@ describe("agent_tasks suspend/resume for input", () => {
       messageTs: "1700.1",
       replyThreadTs: null,
       eventId: "Ev1",
-      startedBy: "U1"
+      startedBy: "U1",
+      contextId: "ctx-1"
     };
   }
 

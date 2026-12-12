@@ -143,14 +143,14 @@ describe("0023 — agent_tasks.started_by", () => {
 
     await expect(
       env.DB.prepare(
-        `INSERT INTO agent_tasks (token, agent_name, channel_id, message_ts, event_id)
-         VALUES ('tok-omitted', 'remoteagent', 'C1', '1700.1', 'Ev1')`
+        `INSERT INTO agent_tasks (token, agent_name, channel_id, message_ts, event_id, context_id)
+         VALUES ('tok-omitted', 'remoteagent', 'C1', '1700.1', 'Ev1', 'ctx-1')`
       ).run()
     ).rejects.toThrow(/NOT NULL/i);
     await expect(
       env.DB.prepare(
-        `INSERT INTO agent_tasks (token, agent_name, channel_id, message_ts, event_id, started_by)
-         VALUES ('tok-null', 'remoteagent', 'C1', '1700.1', 'Ev1', NULL)`
+        `INSERT INTO agent_tasks (token, agent_name, channel_id, message_ts, event_id, started_by, context_id)
+         VALUES ('tok-null', 'remoteagent', 'C1', '1700.1', 'Ev1', NULL, 'ctx-1')`
       ).run()
     ).rejects.toThrow(/NOT NULL/i);
     // What the Worker writes instead, on the rebuilt table.
@@ -162,7 +162,8 @@ describe("0023 — agent_tasks.started_by", () => {
       messageTs: "1700.1",
       replyThreadTs: null,
       eventId: "Ev1",
-      startedBy: "U1"
+      startedBy: "U1",
+      contextId: "ctx-1"
     });
     expect((await getAgentTaskByToken("tok-new"))?.startedBy).toBe("U1");
   });
@@ -179,8 +180,8 @@ describe("0023 — agent_tasks.started_by", () => {
     // makes `createAgentTask`'s onConflictDoNothing idempotent on a push retry.
     await expect(
       env.DB.prepare(
-        `INSERT INTO agent_tasks (token, agent_name, channel_id, message_ts, event_id, started_by)
-         VALUES ('tok-keys', 'remoteagent', 'C1', '1700.1', 'Ev1', 'U1')`
+        `INSERT INTO agent_tasks (token, agent_name, channel_id, message_ts, event_id, started_by, context_id)
+         VALUES ('tok-keys', 'remoteagent', 'C1', '1700.1', 'Ev1', 'U1', 'ctx-1')`
       ).run()
     ).rejects.toThrow(/UNIQUE/i);
 
@@ -204,8 +205,8 @@ describe("0023 — agent_tasks.started_by", () => {
     // Declared and enforced: an unknown agent is still refused.
     await expect(
       env.DB.prepare(
-        `INSERT INTO agent_tasks (token, agent_name, channel_id, message_ts, event_id, started_by)
-         VALUES ('tok-orphan', 'nosuchagent', 'C1', '1700.1', 'Ev1', 'U1')`
+        `INSERT INTO agent_tasks (token, agent_name, channel_id, message_ts, event_id, started_by, context_id)
+         VALUES ('tok-orphan', 'nosuchagent', 'C1', '1700.1', 'Ev1', 'U1', 'ctx-1')`
       ).run()
     ).rejects.toThrow(/FOREIGN KEY/i);
   });

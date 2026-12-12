@@ -217,7 +217,8 @@ async function seedPendingTask(
     messageTs: "1700.1",
     replyThreadTs: null,
     eventId,
-    startedBy: "U1"
+    startedBy: "U1",
+    contextId: "ctx-1"
   });
   if (lastError) await recordAgentTaskError(token, lastError);
 }

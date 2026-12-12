@@ -45,6 +45,7 @@ function input(token: string, over: Partial<CreateAgentTaskInput> = {}) {
     replyThreadTs: null,
     eventId: "Ev1",
     startedBy: "U1",
+    contextId: "agent=remote%3Aremoteagent&channel=C1",
     ...over
   } satisfies CreateAgentTaskInput;
 }

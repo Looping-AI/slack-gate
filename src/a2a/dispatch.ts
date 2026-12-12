@@ -6,7 +6,7 @@ import {
 import type { UserAuthContext } from "@/auth";
 import { env } from "cloudflare:workers";
 import { signGateToken, type RemoteIdentity } from "@/auth/agent-outbound";
-import { getAgent, type AgentRow } from "@/db/models/agents";
+import { getAgent, type AgentRow, type ContextScope } from "@/db/models/agents";
 import {
   getAgentTaskByToken,
   type AgentTaskRow
@@ -81,7 +81,7 @@ export interface DispatchPayload {
   eventId: string;
   /** Original user text. */
   text: string;
-  /** Slack channel id — combined with `threadTs` into the A2A `contextId`. */
+  /** Slack channel id. */
   channelId: string;
   /** Resolved human channel name (`general`), or null when unresolved / a DM. */
   channelName: string | null;
@@ -175,19 +175,32 @@ function buildRemoteIdentity(
 }
 
 /**
- * Remote context id namespaces channel/thread history by the calling agent
- * instance so sibling agents sharing one endpoint never collide.
+ * The A2A `contextId` for an agent called as `identity` whose `context_scope`
+ * is `scope`. What each scope covers is `CONTEXT_SCOPES` in `src/db/schema.ts`.
+ *
+ * Every shape starts with the caller's instance key, so sibling agents sharing
+ * one endpoint never share a context, and each part is encoded on its own, so
+ * no value can spell the next part's name. The agent keeps one session per
+ * `contextId`, so changing a shape here starts every session it covers afresh,
+ * like changing {@link buildAgentInstanceKey} does; `dispatch.spec.ts` pins each
+ * one. A task never sees such a change: it keeps the `contextId` it started
+ * with (`agent_tasks.context_id`).
  */
-function buildRemoteContextId(
+export function buildContextId(
   identity: Pick<RemoteIdentity, "key">,
-  channelId: string,
-  threadTs: string
+  scope: ContextScope,
+  where: Pick<DispatchPayload, "channelId" | "threadTs">
 ): string {
-  return (
-    `agent=${encodeURIComponent(identity.key)}` +
-    `&channel=${encodeURIComponent(channelId)}` +
-    `&thread=${encodeURIComponent(threadTs)}`
-  );
+  const agent = `agent=${encodeURIComponent(identity.key)}`;
+  const channel = `&channel=${encodeURIComponent(where.channelId)}`;
+  switch (scope) {
+    case "agent":
+      return agent;
+    case "channel":
+      return agent + channel;
+    case "thread":
+      return agent + channel + `&thread=${encodeURIComponent(where.threadTs)}`;
+  }
 }
 
 /**
@@ -310,6 +323,40 @@ async function identityFor(
 }
 
 /**
+ * {@link identityFor} where an identity has to exist: the router only wakes a
+ * built-in in a channel that names an instance of it, so one that names none is
+ * a bug, not a refusal.
+ */
+async function requireIdentityFor(
+  agent: DispatchAgentRef,
+  channelId: string
+): Promise<RemoteIdentity> {
+  const identity = await identityFor(agent, channelId);
+  if (!identity) {
+    throw new Error(
+      `BUG: built-in ${agent.tenantId} resolved for a channel that names no instance of it`
+    );
+  }
+  return identity;
+}
+
+/**
+ * The `contextId` a task for `agent` starts with: {@link buildContextId} for the
+ * identity the agent is called as in that channel. The message workflow decides
+ * it once, when it records the task, and stores it on the task's row
+ * (`agent_tasks.context_id`), which is what {@link dispatchToAgent} and
+ * {@link joinAgentTask} then send.
+ */
+export async function contextIdFor(
+  agent: DispatchAgentRef,
+  scope: ContextScope,
+  where: Pick<DispatchPayload, "channelId" | "threadTs">
+): Promise<string> {
+  const identity = await requireIdentityFor(agent, where.channelId);
+  return buildContextId(identity, scope, where);
+}
+
+/**
  * The push-notification config handed to a remote agent: the gate's public
  * callback URL plus the per-task validation token it must echo back. v1.0
  * flattened v0.3's nested config into `TaskPushNotificationConfig`; `id` and
@@ -424,10 +471,14 @@ function dispatchResultFor(
  * the built-in core tenants on this Worker — is called the same way (see
  * {@link targetFor}): a signed token, an accept-first `SendMessage`, and a
  * reply delivered later to the push callback.
+ *
+ * `contextId` is the one recorded on the task's row ({@link contextIdFor}), so
+ * the row says exactly what the agent was told.
  */
 export async function dispatchToAgent(
   agent: DispatchAgentRef,
-  payload: DispatchPayload
+  payload: DispatchPayload,
+  contextId: string
 ): Promise<DispatchResult> {
   // Deterministic per-dispatch id → the A2A `messageId` (dedupe key) and the
   // push `token`. Stable across retries so re-delivery is idempotent.
@@ -437,12 +488,7 @@ export async function dispatchToAgent(
   // text via the `<turn>` wrapper, once, identically for every agent.
   const text = renderTurn(payload.text, turnContextFromPayload(payload));
 
-  const identity = await identityFor(agent, payload.channelId);
-  if (!identity) {
-    throw new Error(
-      `BUG: built-in ${agent.tenantId} resolved for a channel that names no instance of it`
-    );
-  }
+  const identity = await requireIdentityFor(agent, payload.channelId);
   const { target, issuer } = await targetFor(agent, identity);
 
   const message = buildMessage({
@@ -451,11 +497,7 @@ export async function dispatchToAgent(
     messageId: dispatchId,
     role: Role.ROLE_USER,
     parts: [textPart(text)],
-    contextId: buildRemoteContextId(
-      identity,
-      payload.channelId,
-      payload.threadTs
-    ),
+    contextId,
     // The signed token is the only authority — it names the calling
     // gate-agent instance, not any Slack user.
     metadata: { ...payload.metadata }
@@ -486,7 +528,12 @@ export type JoinOutcome = "joined" | "refused";
 /**
  * Send a message onto the open task `row` instead of starting a task beside
  * it: the same turn a dispatch would send, wrapped the same way, carrying the
- * task's id and its own push token, so its callbacks land on the same row.
+ * task's id, its `contextId` and its own push token, so its callbacks land on
+ * the same row.
+ *
+ * The `contextId` is the row's, never one built from the agent's scope now:
+ * the agent refuses a message whose `contextId` is not its task's, and the
+ * scope may have changed since the task started.
  *
  * The row is the caller's to wake before this and park again after a refusal
  * (`wakeTask`, `parkTask`): woken after the accept instead, the turn's first
@@ -494,7 +541,7 @@ export type JoinOutcome = "joined" | "refused";
  */
 export async function joinAgentTask(
   agent: DispatchAgentRef,
-  row: Pick<AgentTaskRow, "token" | "taskId">,
+  row: Pick<AgentTaskRow, "token" | "taskId" | "contextId">,
   payload: DispatchPayload
 ): Promise<JoinOutcome> {
   if (!row.taskId) return "refused";
@@ -505,11 +552,7 @@ export async function joinAgentTask(
     messageId: await buildDispatchId(payload.eventId, agent),
     role: Role.ROLE_USER,
     taskId: row.taskId,
-    contextId: buildRemoteContextId(
-      identity,
-      payload.channelId,
-      payload.threadTs
-    ),
+    contextId: row.contextId,
     referenceTaskIds: [row.taskId],
     parts: [
       textPart(renderTurn(payload.text, turnContextFromPayload(payload)))

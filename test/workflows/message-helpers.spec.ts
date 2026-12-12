@@ -229,6 +229,7 @@ describe("dispatchMessage", () => {
         a2aEndpoint: "https://notapproved.example.com/a2a",
         tenantId: "main"
       },
+      contextScope: "channel",
       text: "hello",
       channelName: null,
       user: {
@@ -238,7 +239,21 @@ describe("dispatchMessage", () => {
         isOrgAdmin: false
       }
     };
-    const result = await dispatchMessage(makeParams(), plan);
+    // The task row `record-tasks` writes first, whose contextId the dispatch
+    // sends.
+    await registerAgent({ ...plan.agent, notifyOn: "mention" });
+    await createAgentTask({
+      token: "tok-blocked",
+      taskId: null,
+      agentName: "blocked-agent",
+      channelId: "C1",
+      messageTs: "1700.1",
+      replyThreadTs: null,
+      eventId: "Ev1",
+      startedBy: "U1",
+      contextId: "agent=remote%3Ablocked-agent&channel=C1"
+    });
+    const result = await dispatchMessage(makeParams(), plan, "tok-blocked");
     expect(result).toMatchObject({
       kind: "error_reply",
       text: expect.stringContaining("security policy")
@@ -336,7 +351,8 @@ describe("collectIfEventDrained (fan-out drain)", () => {
       messageTs: "1700.1",
       replyThreadTs: null,
       eventId: "EvDrain",
-      startedBy: "U1"
+      startedBy: "U1",
+      contextId: "ctx-1"
     });
 
   it("signals collect only once the last pending task of the event is done", async () => {

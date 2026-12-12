@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { VerifiedAgentCard } from "@/a2a/card-verify";
 import {
   type AgentRow,
+  type ContextScope,
   type NotifyOn,
   getAgent,
   getAgentChannels,
@@ -30,6 +31,7 @@ import {
 // `src/workflows/reaction.ts`, and importing it here would pull the
 // `WorkflowEntrypoint` module into the admin tools.
 import { DEFAULT_TASK_DEADLINE_SECONDS } from "@/config";
+import { CONTEXT_SCOPES } from "@/db/schema";
 import { SHARED_INFRA_ROOTS } from "@/a2a/endpoint";
 import { hasSlackBroadcast, sanitizeDisplayName } from "@/util/slack-text";
 import {
@@ -102,6 +104,7 @@ function shape(a: AgentRow, channels: string[]): ToolResult {
     enabled: a.enabled,
     notifyOn: a.notifyOn,
     taskDeadlineSeconds: a.taskDeadlineSeconds,
+    contextScope: a.contextScope,
     a2aEndpoint: a.a2aEndpoint,
     tenantId: a.tenantId,
     channels
@@ -197,6 +200,7 @@ export type AgentsCreateArgs = {
   tenantId: string;
   notifyOn: NotifyOn;
   taskDeadlineSeconds?: number;
+  contextScope?: ContextScope;
 };
 
 export async function agentsCreate(
@@ -239,6 +243,8 @@ export async function agentsCreate(
     // stored row always names the budget it will actually be held to.
     taskDeadlineSeconds:
       args.taskDeadlineSeconds ?? DEFAULT_TASK_DEADLINE_SECONDS,
+    // Omitted, `registerAgent` writes the default, `DEFAULT_CONTEXT_SCOPE`.
+    contextScope: args.contextScope,
     cardSigningJku: verified.pin.cardSigningJku,
     cardSigningKid: verified.pin.cardSigningKid
   });
@@ -253,6 +259,7 @@ export type AgentsUpdateArgs = {
   tenantId?: string;
   notifyOn?: NotifyOn;
   taskDeadlineSeconds?: number;
+  contextScope?: ContextScope;
 };
 
 export async function agentsUpdate(
@@ -326,6 +333,7 @@ export async function agentsUpdate(
     // Omitted leaves the stored budget alone — the same patch semantics as every
     // field here. Back to the default means naming the default.
     taskDeadlineSeconds: args.taskDeadlineSeconds,
+    contextScope: args.contextScope,
     ...(verified
       ? {
           cardSigningJku: verified.pin.cardSigningJku,
@@ -714,6 +722,19 @@ export function buildAdminTools(deps: AdminToolDeps): ToolSet {
               "stops the task, in seconds. Omit for the 1 hour default. Any " +
               "positive whole number; there is no upper limit, but anything " +
               "under 360 is in practice enforced at about 6 minutes."
+          ),
+        contextScope: z
+          .enum(CONTEXT_SCOPES)
+          .optional()
+          .describe(
+            "Which messages share one session with this agent. A session is " +
+              "the agent's message history and the work it has in progress; " +
+              "its long-term memory is separate, and shared by all of its " +
+              "sessions. `agent`: one session across every channel the agent " +
+              "is in. `channel`: one session per channel, shared by every " +
+              "thread in it. `thread`: one session per Slack thread, which a " +
+              "later message in that thread always continues, even after the " +
+              "agent has replied. Omit for the default, `channel`."
           )
       }),
       execute: (args) => agentsCreate(deps, args)
@@ -721,8 +742,8 @@ export function buildAdminTools(deps: AdminToolDeps): ToolSet {
     agents_update: tool({
       description:
         "Change a custom agent's fields (display name, enabled, endpoint, " +
-        "notifyOn, taskDeadlineSeconds). Built-in admin/onboarding agents " +
-        "cannot be modified.",
+        "notifyOn, taskDeadlineSeconds, contextScope). Built-in " +
+        "admin/onboarding agents cannot be modified.",
       inputSchema: z.object({
         name: z.string(),
         displayName: z.string().optional(),
@@ -764,6 +785,19 @@ export function buildAdminTools(deps: AdminToolDeps): ToolSet {
               "under 360 is in practice enforced at about 6 minutes. The new " +
               "value applies to the agent's next turns: a turn already running " +
               "keeps the limit it started with."
+          ),
+        contextScope: z
+          .enum(CONTEXT_SCOPES)
+          .optional()
+          .describe(
+            "Change which messages share one session with this agent: " +
+              "`agent` (one session across every channel), `channel` (one per " +
+              "channel, shared by its threads) or `thread` (one per Slack " +
+              "thread), as agents_create describes. Omit to leave it " +
+              "unchanged. It applies to tasks started after the change: a task " +
+              "already open stays in its session. Sessions under the old scope " +
+              "are not continued under the new one; the agent's long-term " +
+              "memory carries over."
           )
       }),
       execute: (args) => agentsUpdate(deps, args)

@@ -190,6 +190,20 @@
       "when": 1796476468322,
       "tag": "0026_rename_admin_default",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1797072832012,
+      "tag": "0027_agents_context_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1797072920219,
+      "tag": "0028_agent_tasks_context_id",
+      "breakpoints": true
     }
   ]
 }

@@ -24,7 +24,8 @@ import {
   ensureStopReaction,
   handleUnreachable,
   joinMessage,
-  openTasksFor
+  openTasksFor,
+  taskContextId
 } from "@/workflows/message-helpers";
 
 /**
@@ -68,7 +69,7 @@ async function runAgentTask(
   let result;
   try {
     result = await step.do(`dispatch:${plan.agent.name}`, () =>
-      dispatchMessage(p, plan)
+      dispatchMessage(p, plan, token)
     );
   } catch (err) {
     await step.do(`unrecord-task:${plan.agent.name}`, () =>
@@ -150,7 +151,7 @@ async function joinTask(
   step: WorkflowStep,
   p: MessageWorkflowParams,
   plan: AgentPlan,
-  row: Pick<AgentTaskRow, "token" | "taskId" | "eventId">
+  row: Pick<AgentTaskRow, "token" | "taskId" | "eventId" | "contextId">
 ): Promise<JoinOutcome | "undelivered"> {
   const name = plan.agent.name;
   const woke = await step.do(`wake:${name}`, () => wakeTask(row.token));
@@ -259,7 +260,9 @@ export class MessageWorkflow extends WorkflowEntrypoint<
             replyThreadTs: threadTs,
             eventId: p.eventId,
             // Who an approval this task later raises should mention, if anyone.
-            startedBy: startedBy(p)
+            startedBy: startedBy(p),
+            // Decided here, once: the dispatch and every join send this.
+            contextId: await taskContextId(p, plan)
           });
           out.push(token);
         }
