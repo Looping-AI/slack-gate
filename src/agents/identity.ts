@@ -4,7 +4,7 @@ import type { GateIdentity, RemoteIdentity } from "@dynamicagents/g2a-protocol";
  * The identity the gate mints for a built-in tenant, and the one place its
  * format is written.
  *
- * Core names every object a task touches — the task host, the step agent — by
+ * Core names every object a task touches — the task host, the identity — by
  * the caller's *scope*, which composes the verified `iss` origin with this key
  * (`https://slack.loopingai.org#admin`). The key is still the grain of a
  * built-in's memory, since one gate signs for all of them: there is one

@@ -3,13 +3,11 @@ import { assertAdminInstance } from "@/agents/admin/agent";
 import { adminIdentity } from "@/agents/identity";
 
 /**
- * The admin step agent serves one object, and refuses the rest.
+ * The admin's tools go to one object, and to no other.
  *
- * Dispatch mints one key, so this only matters for objects that already exist:
- * a task accepted as `admin:0` or `admin:1` keeps running after the deploy
- * inside the object it was accepted in — core resolves it from the `callerKey`
- * persisted with the task, not back through the edge that checked it — and the
- * tool set it would reach is no longer scoped to a workspace.
+ * The mounted tenant refuses any identity but the admin's at the edge, and core
+ * resolves a task's objects from the `callerKey` persisted with the task, not
+ * back through that edge, so the session checks its identity's name as well.
  */
 
 const ORIGIN = "https://slack.example.com";

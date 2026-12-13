@@ -46,8 +46,8 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
-      // The gate's own Worker plus its built-in step agents on a
-      // scripted model — Workers AI has no local mode. See test/worker.ts.
+      // The gate's own Worker plus its built-in agents on a scripted
+      // model — Workers AI has no local mode. See test/worker.ts.
       main: "./test/worker.ts",
       remoteBindings: false,
       miniflare: {
@@ -55,13 +55,25 @@ export default defineConfig({
           TEST_MIGRATIONS: migrations,
           GATE_ORIGINS: TEST_GATE_ORIGINS
         },
-        // The step-agent bindings, pointed at the scripted classes. The real
-        // hosts and workflows reach them by these binding names, so nothing
-        // else changes.
+        // The identity bindings, pointed at the scripted classes. The real
+        // hosts reach them by these binding names, so nothing else changes.
+        //
+        // The two session bindings exist for tests only. A deployment binds
+        // no session, since a facet's storage lives under its bound parent,
+        // but the pool marks only bound classes as Durable Object classes, so
+        // without them no session is created.
         durableObjects: {
-          AdminStepAgent: { className: "TestAdminStepAgent", useSQLite: true },
-          OnboardingStepAgent: {
-            className: "TestOnboardingStepAgent",
+          AdminIdentity: { className: "TestAdminIdentity", useSQLite: true },
+          OnboardingIdentity: {
+            className: "TestOnboardingIdentity",
+            useSQLite: true
+          },
+          TEST_ADMIN_SESSION: {
+            className: "TestAdminSession",
+            useSQLite: true
+          },
+          TEST_ONBOARDING_SESSION: {
+            className: "TestOnboardingSession",
             useSQLite: true
           }
         }

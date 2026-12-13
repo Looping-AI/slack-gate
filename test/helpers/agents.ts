@@ -15,24 +15,39 @@ import { exports } from "cloudflare:workers";
  * The model is the one thing faked, in `test/worker.ts`.
  */
 
-export { SCRIPTED_REPLY, useTestLatch } from "../worker";
+export {
+  SCRIPTED_REPLY,
+  clearModelOffers,
+  modelOffers,
+  useTestLatch,
+  type ModelOffer
+} from "../worker";
+
+/**
+ * The local Artifacts simulator's git remote, where a built-in pushes each
+ * version of a document it writes.
+ */
+const ARTIFACTS_SIMULATOR_HOST = "127.0.0.1";
 
 /**
  * Stub global fetch: a request to `origin` — the gate's own `public_url`
- * in the spec — goes to this Worker; anything else is a Slack Web API call,
- * answered by `slack(method, body)` the way `stubSlack` answers it. Call
+ * in the spec — goes to this Worker, one to the Artifacts simulator goes
+ * through, and anything else is a Slack Web API call, answered by
+ * `slack(method, body)` the way `stubSlack` answers it. Call
  * `vi.unstubAllGlobals()` in `afterEach` to restore.
  */
 export function stubOutbound(
   origin: string,
   slack: (method: string, body: URLSearchParams) => unknown
 ): void {
+  const realFetch = globalThis.fetch;
   vi.stubGlobal(
     "fetch",
     async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const request = new Request(input, init);
       const url = new URL(request.url);
       if (url.origin === origin) return exports.default.fetch(request);
+      if (url.hostname === ARTIFACTS_SIMULATOR_HOST) return realFetch(request);
       const method = url.pathname.split("/").pop() ?? "";
       const form = new TextDecoder().decode(await request.arrayBuffer());
       const payload = slack(method, new URLSearchParams(form));
