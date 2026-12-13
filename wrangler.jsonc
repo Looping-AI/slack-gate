@@ -18,23 +18,28 @@
     "remote": true
   },
   // The built-in agents are `@dynamicagents/agents-core` tenants: per tenant, a
-  // task host (the A2A task) and a step agent (the Think turn), each binding
-  // named after its class because core reaches them by name — `hostBinding`
-  // and the pipeline's `step.agent({ agent })` say which. `ARTIFACTS` is
-  // core's, and required: every task host asserts it at start.
+  // task host (the A2A task) and an identity (its step agent), each binding
+  // named after its class because core reaches them by name: the host's
+  // `hostBinding` and `stepAgentBinding` say which. Each identity runs every
+  // A2A context in a session facet of its own (`AdminSession`,
+  // `OnboardingSession`), which takes no binding and no tag: a facet's storage
+  // lives under its bound parent.
   "durable_objects": {
     "bindings": [
       { "class_name": "AdminHost", "name": "AdminHost" },
-      { "class_name": "AdminStepAgent", "name": "AdminStepAgent" },
+      { "class_name": "AdminIdentity", "name": "AdminIdentity" },
       { "class_name": "OnboardingHost", "name": "OnboardingHost" },
-      { "class_name": "OnboardingStepAgent", "name": "OnboardingStepAgent" },
-      { "class_name": "AvatarStore", "name": "AvatarStore" },
-      { "class_name": "Artifacts", "name": "ARTIFACTS" }
+      { "class_name": "OnboardingIdentity", "name": "OnboardingIdentity" },
+      { "class_name": "AvatarStore", "name": "AvatarStore" }
     ]
   },
+  // Every document a built-in writes is a repository here, served from this
+  // Worker under `/a/<kind>/<token>`. Core requires the binding: every
+  // identity asserts it at start. Its own namespace keeps these repositories
+  // apart from other Workers' on the account.
+  "artifacts": [{ "binding": "ARTIFACTS", "namespace": "slack-gate" }],
   // One directive per tag. A class name is not free again right after a rename
-  // or a delete, which is why the core step agents are `*StepAgent` rather than
-  // the `AdminAgent` / `OnboardingAgent` names those tombstones keep.
+  // or a delete, which is why no class here reuses a name a tombstone keeps.
   "migrations": [
     {
       "new_sqlite_classes": ["SlackAgent"],
@@ -66,6 +71,18 @@
         "OnboardingStepAgent",
         "Artifacts"
       ]
+    },
+    {
+      "tag": "v6",
+      "new_sqlite_classes": ["AdminIdentity", "OnboardingIdentity"]
+    },
+    {
+      // Each step agent held its built-in's conversation and memory as a Think
+      // agent, which an identity is not, so both start empty. Core's
+      // `Artifacts` object held transcripts, which the `ARTIFACTS` namespace
+      // above does not take over.
+      "tag": "v7",
+      "deleted_classes": ["AdminStepAgent", "OnboardingStepAgent", "Artifacts"]
     }
   ],
   "d1_databases": [
@@ -111,16 +128,13 @@
       "binding": "MAINTENANCE_WORKFLOW",
       "class_name": "MaintenanceWorkflow"
     },
-    // Each built-in tenant runs its tasks as a core task workflow.
+    // Every built-in tenant runs its tasks on core's one-step workflow. Which
+    // identity a task runs on travels in its params, so the tenants share
+    // this one binding.
     {
-      "name": "admin-workflow",
-      "binding": "ADMIN_WORKFLOW",
-      "class_name": "AdminWorkflow"
-    },
-    {
-      "name": "onboarding-workflow",
-      "binding": "ONBOARDING_WORKFLOW",
-      "class_name": "OnboardingWorkflow"
+      "name": "one-step-workflow",
+      "binding": "ONE_STEP_WORKFLOW",
+      "class_name": "OneStepWorkflow"
     }
   ],
   "vars": {

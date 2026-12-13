@@ -1,69 +1,75 @@
-import type { ThinkModel, TurnConfig, TurnContext } from "@cloudflare/think";
+import type { DefinitionDefaults, Harness } from "@dynamicagents/agents-core";
 import { StepAgent } from "@dynamicagents/agents-core/agent";
-import type { ContextConfig } from "agents/context";
-import type { LanguageModel, ToolSet } from "ai";
+import type { ToolSet } from "ai";
 import { turnAuthorId } from "@/a2a/turn";
 import { buildUserAuthContext } from "@/auth";
-import { COMPACT_AFTER_TOKENS, COMPACT_TAIL_TOKENS } from "@/config";
-import { agentModel, transientChatError, withChatReasoning } from "../model";
-import { ONBOARDING_MEMORY, ONBOARDING_SOUL } from "./soul";
+import { BuiltinSession } from "../session";
+import { ONBOARDING_SOUL } from "./soul";
 import { buildOnboardingTools } from "./tools";
 
 /**
- * The onboarding concierge: one per direct-message channel
- * (`{origin}#onboarding:{dmChannelId}`), which is one per person. The job, the
- * turn and the A2A task are core's; this is its soul, its memory of the person,
- * and the directory tools.
+ * Onboarding's conversation in one A2A context: the directory tools, on the
+ * model every built-in shares.
  */
-export class OnboardingStepAgent extends StepAgent<Env> {
-  protected readonly compactAfterTokens = COMPACT_AFTER_TOKENS;
-  protected readonly keepRecentTokens = COMPACT_TAIL_TOKENS;
-
-  override getModel(): ThinkModel {
-    return agentModel(this.env, this.name, {
-      agent: "onboarding",
-      taskId: this.turnTaskId(),
-      phase: "turn"
-    });
-  }
-
-  /** Compaction runs over a history every task shares, so it has no task. */
-  protected override compactionModel(): LanguageModel {
-    return agentModel(this.env, this.name, {
-      agent: "onboarding",
-      phase: "compaction"
-    });
-  }
-
-  /** The turn core configures, at the chat model's reasoning effort. */
-  override async beforeTurn(ctx: TurnContext): Promise<TurnConfig | void> {
-    return withChatReasoning(await super.beforeTurn(ctx));
-  }
-
-  /** A turn the platform cut is continued rather than failed. */
-  override classifyChatError(error: unknown) {
-    return transientChatError(error) ?? super.classifyChatError(error);
-  }
-
-  override configureContext(): ContextConfig[] {
-    return [
-      { label: "soul", provider: { get: async () => ONBOARDING_SOUL } },
-      { label: "memory", description: ONBOARDING_MEMORY, maxTokens: 1000 },
-      ...super.configureContext()
-    ];
-  }
+export class OnboardingSession extends BuiltinSession {
+  protected readonly tenant = "onboarding";
 
   override getTools(): ToolSet {
     return {
       ...super.getTools(),
       ...buildOnboardingTools({
-        // The person, from the `<turn>` wrapper the gate put on the job
-        // this turn runs — read when a tool runs, which is inside the turn.
+        // Read when a tool runs, which is inside the turn.
         caller: async () => {
-          const author = turnAuthorId(this.turnStepJob()?.input ?? "");
+          const author = this.turnAuthor();
           return author ? buildUserAuthContext(author) : null;
         }
       })
     };
+  }
+
+  /**
+   * The person the running turn's run is for: the author of its newest input
+   * that opens with the gate's `<turn>` wrapper.
+   *
+   * The newest such input, not the newest input: a question that expired is an
+   * input of its own, and the gate did not write it. Only this run's inputs,
+   * so a turn never acts for whoever an earlier run was for. A direct message
+   * has one person, so every input folded into a run names the same one.
+   */
+  protected turnAuthor(): string | null {
+    const runId = this.turnRunId();
+    if (!runId) return null;
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      const message = this.messages[i]!;
+      if (message.role !== "user") continue;
+      const stamp = (message.metadata as { turnMetadata?: { runId?: unknown } })
+        ?.turnMetadata;
+      if (stamp?.runId !== runId) continue;
+      for (const part of message.parts) {
+        if (part.type !== "text") continue;
+        const author = turnAuthorId(part.text);
+        if (author) return author;
+      }
+    }
+    return null;
+  }
+}
+
+/**
+ * The onboarding concierge: one per direct-message channel
+ * (`{origin}#onboarding:{dmChannelId}`), which is one per person. The job, the
+ * A2A task and the sessions are core's; this is its soul, a memory of the
+ * person, and the session above.
+ */
+export class OnboardingIdentity extends StepAgent<Env> {
+  protected readonly memory = true;
+  protected readonly auth = "api";
+
+  protected definitionDefaults(): DefinitionDefaults {
+    return { soul: ONBOARDING_SOUL };
+  }
+
+  protected harness(): Harness {
+    return this.thinkHarness(OnboardingSession);
   }
 }

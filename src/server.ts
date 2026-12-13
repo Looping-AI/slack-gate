@@ -1,5 +1,6 @@
 import { handleSlackEvent } from "@/slack-webhook-handler";
 import { handleSlackInteractivity } from "@/slack-interactivity-handler";
+import { handleArtifactRoute } from "@dynamicagents/agents-core/artifacts";
 import { JWKS_PATH } from "@dynamicagents/g2a-protocol";
 import { getPublicJwks } from "@/auth/agent-outbound";
 import {
@@ -19,19 +20,19 @@ export { CancelWorkflow } from "./workflows/cancel";
 export { MaintenanceWorkflow } from "./workflows/maintenance";
 
 // The built-in agents — `@dynamicagents/agents-core` tenants. Per tenant: the
-// task host that owns its A2A tasks, the workflow that runs each one, and the
-// step agent the turn runs on (see src/agents/worker.ts for how they are
-// mounted).
+// task host that owns its A2A tasks, the identity that runs each task's job,
+// and the session each A2A context runs in, which is exported under its own
+// name though nothing binds it (see src/agents/worker.ts for how they are
+// mounted). Core's one-step workflow runs every tenant's tasks.
 export { AdminHost } from "./agents/admin/host";
-export { AdminWorkflow } from "./agents/admin/workflow";
-export { AdminStepAgent } from "./agents/admin/agent";
+export { AdminIdentity, AdminSession } from "./agents/admin/agent";
 export { OnboardingHost } from "./agents/onboarding/host";
-export { OnboardingWorkflow } from "./agents/onboarding/workflow";
-export { OnboardingStepAgent } from "./agents/onboarding/agent";
+export {
+  OnboardingIdentity,
+  OnboardingSession
+} from "./agents/onboarding/agent";
+export { OneStepWorkflow } from "@dynamicagents/agents-core/workflow";
 export { AvatarStore } from "./agents/avatar-store";
-// Core's own class, re-exported unmodified: `ARTIFACTS` resolves to it by name,
-// and every task host refuses to start without it.
-export { Artifacts } from "@dynamicagents/agents-core/artifacts";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
@@ -86,6 +87,12 @@ export default {
     if (request.method === "GET" && isIcon) {
       return avatarStoreFor(env).fetch(request);
     }
+
+    // The built-ins' documents, under `/a/<kind>/<token>`: a signed link names
+    // what it opens, so core verifies it and reads the `ARTIFACTS` namespace
+    // with no lookup. Null for any other path.
+    const artifact = await handleArtifactRoute(request, env);
+    if (artifact) return artifact;
 
     // The built-in agents' A2A endpoint: their JSON-RPC, card-signing JWKS and
     // stub card. Dispatch normally reaches it in-process; it is public because

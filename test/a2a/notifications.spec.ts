@@ -638,6 +638,10 @@ describe("handleRemoteAgentNotification", () => {
     // The counterpart of the failure notice above: a stop is an outcome the user
     // chose, and the cancel workflow already posted "🛑 Stopped." A notice here
     // would contradict it. The row still completes so the 🛑 can be collected.
+    //
+    // This row was never asked to stop, which is also the cancel an agent sends
+    // unasked: a 🛑 on one of its tasks stops the run it shares with others, and
+    // each of those arrives here as `canceled`. It stays as silent.
     const posts: SlackPost[] = [];
     stubFetch(key, posts);
     const bearer = await signJwt(key, { jku: JKU, sub: SUB, aud: AUD });

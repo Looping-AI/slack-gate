@@ -99,9 +99,15 @@ npx da-keys --kid builtin-1
 ```
 
 Set the printed key as `A2A_SIGNING_KEY` the same way. Keep the two keys
-separate: one signs the gate's tokens, the other the built-ins' callbacks.
+separate: one signs the gate's tokens, the other the built-ins' callbacks and
+the links to the documents they write, so rotating it ends every such link.
 `GATE_ORIGINS` in `wrangler.jsonc` must name the Worker's public origin —
 the origin of `routes` — or the built-ins refuse every dispatch.
+
+Those documents live on Cloudflare Artifacts, in the namespace the `artifacts`
+binding in `wrangler.jsonc` names, which is created on its first write. Under
+`wrangler dev` and in the tests the binding is a local simulator, which needs
+git 2.32 or later on the machine.
 
 ### 7. Deploy
 

@@ -27,10 +27,14 @@ import { AgentCard, SendMessageResponse, TaskState } from "@a2a-js/sdk";
 import { agentMessage, makeTask } from "../helpers/a2a";
 import {
   SCRIPTED_REPLY,
+  clearModelOffers,
   eventually,
+  modelOffers,
   stubOutbound,
   useTestLatch
 } from "../helpers/agents";
+import { ADMIN_SOUL } from "@/agents/admin/soul";
+import { ONBOARDING_SOUL } from "@/agents/onboarding/soul";
 import {
   trigger,
   makeAppMentionRequest,
@@ -156,8 +160,9 @@ describe("MessageWorkflow — built-in agents", () => {
       await instance.waitForStatus("complete");
 
       // The whole chain, with only the model scripted: Workflow → core's A2A
-      // edge (token verified against our own JWKS) → AdminHost → AdminWorkflow
-      // → the admin step agent's turn → signed push callback → Slack.
+      // edge (token verified against our own JWKS) → AdminHost → core's
+      // OneStepWorkflow → AdminIdentity → the turn in its session for this
+      // context → signed push callback → Slack.
       await eventually(() => calls.length >= 1);
       expect(calls[0]).toMatchObject({
         channel: "C_ORGADMIN",
@@ -191,10 +196,72 @@ describe("MessageWorkflow — built-in agents", () => {
     }
   });
 
+  it("each built-in works by its soul, and may read its Definition but not change it", async () => {
+    clearModelOffers();
+    const calls = captureSlack();
+    const introspector = await introspectWorkflow(env.MESSAGE_WORKFLOW);
+    try {
+      await trigger(makeAdminMentionRequest("<@UBOT> hello").body);
+      await trigger(makeDmRequest("DSOUL1", "hey there").body);
+      for (const instance of await introspector.get()) {
+        await instance.waitForStatus("complete");
+      }
+      await eventually(() => calls.length >= 2);
+
+      for (const [tenant, soul] of [
+        ["admin", ADMIN_SOUL],
+        ["onboarding", ONBOARDING_SOUL]
+      ] as const) {
+        const offer = modelOffers().find((o) => o.tenant === tenant);
+        expect(offer, tenant).toBeDefined();
+        // The Definition's defaults are the system prompt.
+        expect(offer!.system).toContain(soul);
+        // Every `definition_*` tool core offers, less the ones that change
+        // it: a tool core adds or renames lands here.
+        expect(
+          offer!.tools.filter((name) => name.startsWith("definition_")).sort()
+        ).toEqual(["definition_read"]);
+        expect(offer!.tools).toContain("artifact_create");
+      }
+    } finally {
+      await introspector.dispose();
+    }
+  });
+
+  it("serves a document a built-in wrote at the link it was given", async () => {
+    const calls = captureSlack();
+    const introspector = await introspectWorkflow(env.MESSAGE_WORKFLOW);
+    try {
+      await trigger(
+        makeAdminMentionRequest(
+          '<@UBOT> tool:artifact_create {"title":"Plan","content":"the plan body"}'
+        ).body
+      );
+      const [instance] = await introspector.get();
+      await instance.waitForStatus("complete");
+
+      // The scripted model replies with what the tool returned, link included.
+      // A link's token is base64url segments joined by dots, which is all of
+      // it that survives the post's link formatting.
+      await eventually(() => calls.length >= 1);
+      const link = /https:\/\/example\.com\/a\/document\/[\w.-]+/.exec(
+        calls[0].text
+      )?.[0];
+      expect(link, calls[0].text).toBeDefined();
+
+      // Through the Worker's own fetch, as anyone holding the link reaches it.
+      const res = await fetch(link!, { headers: { accept: "text/markdown" } });
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("the plan body");
+    } finally {
+      await introspector.dispose();
+    }
+  }, 30_000);
+
   it("onboarding's tools see the person behind the DM, not the channel", async () => {
     // The instance is named by its DM channel; who is asking comes from the
-    // gate's `<turn>` wrapper on the job. A registered person reads back
-    // as registered — keyed off the channel, they would not be.
+    // gate's `<turn>` wrapper on the run's input. A registered person reads
+    // back as registered — keyed off the channel, they would not be.
     await upsertSlackUser({ slackUserId: "U1", displayName: "Ada" });
     const calls = captureSlack();
     const introspector = await introspectWorkflow(env.MESSAGE_WORKFLOW);
@@ -228,7 +295,7 @@ describe("MessageWorkflow — built-in agents", () => {
       await instance.waitForStatus("complete");
 
       // The scripted model replies with what the tool returned: the registry,
-      // read by the real tool inside the step agent.
+      // read by the real tool inside the admin's session.
       await eventually(() => calls.length >= 1);
       expect(calls[0].channel).toBe("C_ORGADMIN");
       expect(calls[0].text).toContain('"agents"');
@@ -371,9 +438,9 @@ describe("MessageWorkflow — built-in agents", () => {
       expect((await trigger(first.body)).status).toBe(200);
 
       // Synchronized on the turn reaching the tool, not on the task being
-      // accepted: core notes the step and the `joins: true` on it before
-      // starting the job, so a task whose turn is running is joinable, while one
-      // that is merely accepted may not be yet.
+      // accepted: core records the job before handing its input to the
+      // session, so a task whose turn is running is joinable, while one that
+      // is merely accepted may not be yet.
       await eventually(latch.entered);
 
       // A tool call, so what comes back names the turn that ran it.
@@ -396,11 +463,12 @@ describe("MessageWorkflow — built-in agents", () => {
       ).toBeNull();
       expect(reactions.filter((r) => r.timestamp === reply.ts)).toEqual([]);
 
-      // Let the held turn finish, and the joined message runs as the next one.
+      // Let the held turn finish: the joined message, waiting in the running
+      // session, is the next turn of the same run.
       latch.release();
 
-      // Taken by the open task: the admin ran the joined message as a turn and
-      // answered it, which only a step with `joins: true` does.
+      // Taken by the open task: the admin ran the joined message and answered
+      // it, in the run the task's own message started.
       await eventually(() => posts.some((p) => p.text.includes('"agents"')));
     } finally {
       latch.release();

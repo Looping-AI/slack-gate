@@ -789,7 +789,7 @@ describe("admin tools — buildAdminTools availability", () => {
 
   it("declares every tool with a handler, and leaves ask_user to core", () => {
     // Nothing here pauses for an approval: being in the admin channel is the
-    // permission. `ask_user` is core's, added by the step agent.
+    // permission. `ask_user` is core's, added by the session.
     const tools = buildAdminTools(deps());
     expect(tools.agents_delete.execute).toBeDefined();
     expect(tools.agents_repin.execute).toBeDefined();

@@ -42,12 +42,25 @@ maintenance Workflows.
 ### Built-in agents (`@dynamicagents/agents-core` tenants)
 
 Two agents ship in this repo, built on [`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core)
-and its Think-based runtime — the same foundation a remote agent from
-`Looping-AI/coding-agents` stands on. Each is a core **tenant**: a task host that owns its
-A2A tasks, a task workflow that runs each one, and a step agent the turn runs on
-(`src/agents/<tenant>/`). What is the gate's own is the soul, the memory block
-and the tools; the turn, `ask_user`, cancellation, retries, compaction and delivery are
-core's.
+and its `think` harness — the same foundation a remote agent from
+`Looping-AI/coding-agents` stands on. Each is a core **tenant** (`src/agents/<tenant>/`):
+
+- a **task host** that owns its A2A tasks;
+- an **identity** (core's step agent), one per instance key, which runs each task's job
+  and holds what all of its conversations share: its Definition, its memory and the
+  documents it writes;
+- a **session** per A2A context, a facet of the identity, where the model runs. A
+  message that reaches a busy session steers the run in progress.
+
+What is the gate's own is the soul (the Definition's default), the model and the tools.
+The turn, `ask_user`, memory, cancellation, retries, compaction and delivery are core's.
+Core also offers a model the tools to edit its own Definition, and the built-ins withhold
+every one that changes it (`src/agents/session.ts`), keeping `definition_read`.
+
+A document a built-in writes is a repository in the `ARTIFACTS` namespace (Cloudflare
+Artifacts), served from this Worker under `/a/<kind>/<token>` by core's
+`handleArtifactRoute`. The link's token is signed with `A2A_SIGNING_KEY` and names what it
+opens, so the route reads nothing else.
 
 | Tenant       | Instance key             | Scope                                                                                                           |
 | ------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
@@ -94,8 +107,8 @@ The gate's own Workflows are bound in `wrangler.jsonc` and live in `src/workflow
 | `ReconcileWorkflow`   | nightly cron                             | Convergence backstop — repairs registry drift against Slack reality                                                        |
 | `MaintenanceWorkflow` | nightly cron                             | Expires human-in-the-loop prompts past their TTL and sweeps resolved rows                                                  |
 
-Each built-in tenant also runs its tasks as a core task workflow — `AdminWorkflow` and
-`OnboardingWorkflow`, in `src/agents/` — started by its task host, not by the gate.
+Each built-in tenant also runs its tasks on core's `OneStepWorkflow`, one binding
+(`ONE_STEP_WORKFLOW`) shared by both, started by its task host, not by the gate.
 
 ---
 
@@ -159,9 +172,10 @@ and migrations in `migrations/` (drizzle-generated; `npm run db:generate`).
 | `hitl_forms`        | Human-in-the-loop prompts: the form asked, its answers, each person's progress through a paged form, and its TTL                                                                                                                            |
 | `workspace_configs` | The deployment's key/value config — team anchor, public URL, admin channel, agent domains, the admin's own name and avatar (`src/db/models/app-configs.ts`)                                                                                 |
 
-Per-agent conversation history and memory are **not** in D1 — a built-in's live in
-its step agent's own SQLite storage, where core compacts history past a threshold
-into a summary and keeps it searchable.
+Per-agent conversation history and memory are **not** in D1. A built-in's history lives
+in each session's own SQLite storage, where core compacts it past a threshold into a
+summary and keeps it searchable, and its memory in its identity's, shared by its
+sessions.
 
 ---
 

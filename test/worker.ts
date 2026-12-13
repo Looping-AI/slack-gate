@@ -8,18 +8,23 @@ import {
 } from "@dynamicagents/agents-core/testing";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
-import { AdminStepAgent } from "@/agents/admin/agent";
-import { OnboardingStepAgent } from "@/agents/onboarding/agent";
+import type { Harness } from "@dynamicagents/agents-core";
+import { AdminIdentity, AdminSession } from "@/agents/admin/agent";
+import {
+  OnboardingIdentity,
+  OnboardingSession
+} from "@/agents/onboarding/agent";
 
 /**
- * The Worker the suite runs: the gate's own, plus its built-in step
- * agents on a scripted model.
+ * The Worker the suite runs: the gate's own, plus its built-in agents on a
+ * scripted model.
  *
  * Workers AI has no local mode, so a built-in's real `getModel()` cannot finish
- * a turn here. `vitest.config.ts` binds `AdminStepAgent` and
- * `OnboardingStepAgent` to the classes below instead, so everything else —
- * dispatch, core's A2A edge, the task hosts and workflows, the push callback —
- * runs exactly as deployed, and only the model answering the turn is fake.
+ * a turn here. `vitest.config.ts` binds `AdminIdentity` and
+ * `OnboardingIdentity` to the classes below instead, whose sessions answer
+ * from a script, so everything else — dispatch, core's A2A edge, the task
+ * hosts and workflow, the identities, the push callback — runs exactly as
+ * deployed, and only the model answering the turn is fake.
  */
 
 export * from "@/server";
@@ -55,7 +60,8 @@ function lastToolOutput(view: ModelTurnView): string {
  * The script both built-ins follow, keyed on the message that started the turn:
  *
  * - `tool:<name> <json>` calls that tool, then replies with what it returned.
- * - `ask:<question>` asks through `ask_user`; the answer is replied.
+ * - `ask:<question>` asks through `ask_user`, which returns at once, and says
+ *   so; the answer is an input of its own, answered like any other.
  * - `wait:<seconds>` waits in a tool, for a spec that stops a turn mid-flight.
  * - `hold` waits in a tool until the spec releases {@link useTestLatch}'s latch.
  * - `boom` fails the step.
@@ -74,9 +80,7 @@ function rule(view: ModelTurnView): MockStep {
   }
   const ask = after(text, "ask:");
   if (ask !== undefined) {
-    return view.answered
-      ? { text: `answered: ${view.lastUserText}` }
-      : askUser(ask, ["Yes", "No"]);
+    return view.answered ? { text: "asked" } : askUser(ask, ["Yes", "No"]);
   }
   const wait = after(text, "wait:");
   if (wait !== undefined) {
@@ -116,7 +120,7 @@ const testWait = tool({
  * The latch `hold` waits on, for a spec that needs a turn open for as long as it
  * takes rather than for a number of seconds.
  *
- * The step agents run in this module's isolate — which is why a spec's
+ * The built-ins run in this module's isolate — which is why a spec's
  * `vi.stubGlobal("fetch")` already catches a task host's push callback — so
  * module state is a rendezvous between the spec and the turn.
  *
@@ -131,10 +135,10 @@ let latch = { armed: false, entered: false, released: false };
 /**
  * Arm the latch, before the message whose turn is to be held.
  *
- * `entered` goes true as the turn reaches the tool, and core notes a step job —
- * with the `joins: true` on it — before it starts the job that runs that turn.
- * So a spec polling `entered` is synchronized on the step being joinable, where
- * one waiting on the task being accepted is not. `release` lets the turn finish.
+ * `entered` goes true as the turn reaches the tool, and core records a step job
+ * before it hands the job's input to the session whose turn that is. So a spec
+ * polling `entered` is synchronized on the job being joinable, where one
+ * waiting on the task being accepted is not. `release` lets the turn finish.
  */
 export function useTestLatch(): {
   entered: () => boolean;
@@ -162,9 +166,50 @@ const testHold = tool({
   }
 });
 
-export class TestAdminStepAgent extends AdminStepAgent {
+/** What one call to a built-in's scripted model was offered. */
+export interface ModelOffer {
+  tenant: string;
+  /** The names of the tools the model could call. */
+  tools: string[];
+  /** The system prompt, as the model received it. */
+  system: string;
+}
+
+/**
+ * Every call the built-ins' scripted models took, for a spec that reads what a
+ * built-in's model sees. Plain data the spec reads, as the latch's flags are.
+ */
+const offers: ModelOffer[] = [];
+
+/** The calls recorded since {@link clearModelOffers}. */
+export function modelOffers(): readonly ModelOffer[] {
+  return offers;
+}
+
+export function clearModelOffers(): void {
+  offers.length = 0;
+}
+
+/** {@link rule}'s model, recording each call it takes in {@link offers}. */
+function scripted(tenant: string): ThinkModel {
+  const model = scriptedModel(rule);
+  const doStream = model.doStream.bind(model);
+  model.doStream = async (options) => {
+    offers.push({
+      tenant,
+      tools: (options.tools ?? []).map((t) => t.name),
+      system: options.prompt
+        .flatMap((m) => (m.role === "system" ? [m.content] : []))
+        .join("\n")
+    });
+    return doStream(options);
+  };
+  return model;
+}
+
+export class TestAdminSession extends AdminSession {
   override getModel(): ThinkModel {
-    return scriptedModel(rule);
+    return scripted(this.tenant);
   }
   protected override compactionModel() {
     return scriptedModel(rule);
@@ -174,14 +219,26 @@ export class TestAdminStepAgent extends AdminStepAgent {
   }
 }
 
-export class TestOnboardingStepAgent extends OnboardingStepAgent {
+export class TestAdminIdentity extends AdminIdentity {
+  protected override harness(): Harness {
+    return this.thinkHarness(TestAdminSession);
+  }
+}
+
+export class TestOnboardingSession extends OnboardingSession {
   override getModel(): ThinkModel {
-    return scriptedModel(rule);
+    return scripted(this.tenant);
   }
   protected override compactionModel() {
     return scriptedModel(rule);
   }
   override getTools(): ToolSet {
     return { ...super.getTools(), test_wait: testWait, test_hold: testHold };
+  }
+}
+
+export class TestOnboardingIdentity extends OnboardingIdentity {
+  protected override harness(): Harness {
+    return this.thinkHarness(TestOnboardingSession);
   }
 }

@@ -1,7 +1,6 @@
-import type { ThinkModel, TurnConfig, TurnContext } from "@cloudflare/think";
 import { StepAgent } from "@dynamicagents/agents-core/agent";
-import type { ContextConfig } from "agents/context";
-import type { LanguageModel, ToolSet } from "ai";
+import type { DefinitionDefaults, Harness } from "@dynamicagents/agents-core";
+import type { ToolSet } from "ai";
 import { verifyRemoteAgentEndpoint } from "@/a2a/card-verify";
 import { InvalidEndpointError, originOf } from "@/a2a/endpoint";
 import { signGateToken } from "@/auth/agent-outbound";
@@ -9,90 +8,43 @@ import {
   getAllowedRemoteAgentDomains,
   getPublicUrl
 } from "@/db/models/app-configs";
-import { COMPACT_AFTER_TOKENS, COMPACT_TAIL_TOKENS } from "@/config";
 import { avatarStoreFor } from "../avatar-store";
 import { callerKeyOf, isAdminKey } from "../identity";
-import { agentModel, transientChatError, withChatReasoning } from "../model";
+import { BuiltinSession } from "../session";
 import { generateAvatar } from "./avatar";
-import { ADMIN_MEMORY, ADMIN_SOUL } from "./soul";
+import { ADMIN_SOUL } from "./soul";
 import { buildAdminTools, type EndpointVerifier } from "./tools";
 
 /**
- * Refuse to serve any object but the admin's own.
+ * Refuse to hand the admin's tools to any object but the admin's own.
  *
- * Dispatch mints one key and the mounted tenant accepts no other, so every
- * admin object created from here on is `{origin}#admin`. That says nothing
- * about the objects that already exist. A task accepted before this release was
- * accepted as `admin:0` or `admin:1`, and core's task workflow resolves both its
- * host and its step agent from the `callerKey` it persisted with the task
- * (`getAgentByName(ns, params.callerKey)`), never back through the edge that
- * checked it. So a job still in flight at the deploy keeps running inside a
- * retired object — now against a tool set that is no longer scoped to one
- * workspace, on behalf of somebody the deploy has just stopped treating as an
- * admin.
- *
- * Hence a check on the one thing the object is sure of: its own name. This is
- * where the `wsId` getter used to read the workspace off that name, and it is
- * load-bearing for the same reason it was then — a turn's claim about who it is
- * for is not evidence, and a durable name is.
+ * Dispatch mints one admin key, and the mounted tenant refuses any other
+ * identity at the edge (`../worker.ts`). Core's task workflow resolves a task's
+ * host and identity from the `callerKey` it persisted with the task
+ * (`getAgentByName(ns, params.callerKey)`), never back through that edge, so
+ * this checks the one thing an object is sure of: its own name. A turn's claim
+ * about who it is for is not evidence, and a durable name is.
  *
  * Throwing fails the turn, which is the loud outcome: the task ends, the thread
- * is told, and no tool has run. Draining before the deploy avoids it entirely.
+ * is told, and no tool has run.
  */
 export function assertAdminInstance(name: string): void {
   if (!isAdminKey(callerKeyOf(name))) {
-    throw new Error(`AdminStepAgent: not the admin instance: ${name}`);
+    throw new Error(`AdminSession: not the admin instance: ${name}`);
   }
 }
 
 /**
- * The admin agent (`{origin}#admin`), managing the agent registry from the admin
- * channel. One instance: dispatch mints that one key, and the mounted tenant
- * accepts no other.
- *
- * The job, the turn and the A2A task are core's. What is actually this agent is
- * the members below: its soul, its memory, and the registry tools.
+ * The admin's conversation in one A2A context: the registry tools, on the
+ * model every built-in shares.
  */
-export class AdminStepAgent extends StepAgent<Env> {
-  protected readonly compactAfterTokens = COMPACT_AFTER_TOKENS;
-  protected readonly keepRecentTokens = COMPACT_TAIL_TOKENS;
-
-  override getModel(): ThinkModel {
-    return agentModel(this.env, this.name, {
-      agent: "admin",
-      taskId: this.turnTaskId(),
-      phase: "turn"
-    });
-  }
-
-  /** Compaction runs over a history every task shares, so it has no task. */
-  protected override compactionModel(): LanguageModel {
-    return agentModel(this.env, this.name, {
-      agent: "admin",
-      phase: "compaction"
-    });
-  }
-
-  /** The turn core configures, at the chat model's reasoning effort. */
-  override async beforeTurn(ctx: TurnContext): Promise<TurnConfig | void> {
-    return withChatReasoning(await super.beforeTurn(ctx));
-  }
-
-  /** A turn the platform cut is continued rather than failed. */
-  override classifyChatError(error: unknown) {
-    return transientChatError(error) ?? super.classifyChatError(error);
-  }
-
-  override configureContext(): ContextConfig[] {
-    return [
-      { label: "soul", provider: { get: async () => ADMIN_SOUL } },
-      { label: "memory", description: ADMIN_MEMORY, maxTokens: 1200 },
-      ...super.configureContext()
-    ];
-  }
+export class AdminSession extends BuiltinSession {
+  protected readonly tenant = "admin";
 
   override getTools(): ToolSet {
-    assertAdminInstance(this.name);
+    // The session's own name is its context's hash; its caller key is the
+    // identity's name, which is the scope dispatch minted.
+    assertAdminInstance(this.callerKey());
     return {
       ...super.getTools(),
       ...buildAdminTools({
@@ -102,6 +54,27 @@ export class AdminStepAgent extends StepAgent<Env> {
           avatarStoreFor(this.env).putIcon(img.data, img.contentType, name)
       })
     };
+  }
+}
+
+/**
+ * The admin agent (`{origin}#admin`), managing the agent registry from the admin
+ * channel. One instance: dispatch mints that one key, and the mounted tenant
+ * accepts no other.
+ *
+ * The job, the A2A task and the sessions are core's. What is this agent is its
+ * soul, a memory its conversations share, and the session above.
+ */
+export class AdminIdentity extends StepAgent<Env> {
+  protected readonly memory = true;
+  protected readonly auth = "api";
+
+  protected definitionDefaults(): DefinitionDefaults {
+    return { soul: ADMIN_SOUL };
+  }
+
+  protected harness(): Harness {
+    return this.thinkHarness(AdminSession);
   }
 }
 
