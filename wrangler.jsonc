@@ -78,11 +78,15 @@
     },
     {
       // Each step agent held its built-in's conversation and memory as a Think
-      // agent, which an identity is not, so both start empty. Core's
-      // `Artifacts` object held transcripts, which the `ARTIFACTS` namespace
-      // above does not take over.
+      // agent, which an identity is not, so both start empty.
+      //
+      // Core's `Artifacts` object is not deleted here. Its binding was named
+      // `ARTIFACTS`, which the Artifacts namespace above now takes, and
+      // Cloudflare refuses to delete a class in the deploy that gives its
+      // binding's name to another binding (error 10061). So it stays, unbound,
+      // as `src/agents/retired-artifacts.ts`, until a later tag deletes it.
       "tag": "v7",
-      "deleted_classes": ["AdminStepAgent", "OnboardingStepAgent", "Artifacts"]
+      "deleted_classes": ["AdminStepAgent", "OnboardingStepAgent"]
     }
   ],
   "d1_databases": [
