@@ -33,6 +33,9 @@ export {
 } from "./agents/onboarding/agent";
 export { OneStepWorkflow } from "@dynamicagents/agents-core/workflow";
 export { AvatarStore } from "./agents/avatar-store";
+// Core's former `Artifacts` object, unbound, kept until a migration deletes
+// it: see the file.
+export { Artifacts } from "./agents/retired-artifacts";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
