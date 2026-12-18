@@ -9,17 +9,21 @@ and it is built on the Dynamic Agents framework, which is developed in
 ## What it stands on
 
 It hosts its built-in agents — admin and onboarding — on
-`@dynamicagents/agents-core`, as core tenants in its own Worker. It still **calls
+`@dynamicagents/agents-core`, as core tenants in its own Worker, each running the
+`think` harness from `@dynamicagents/agents-harnesses`. It still **calls
 them through core's A2A edge exactly as it calls a remote agent**: the same
 gate token, the same push callback to `/a2a/notifications`, only handed
 over in-process. So
 `@dynamicagents/g2a-protocol` stays the one coupling on the wire, built-in or remote.
 
-Hosting core ties this repository to core's release train. Its `agents` and
-`@cloudflare/think` versions are bounded by core's peer ranges, so a dependency
-round here follows core's rather than running ahead of it, and it depends on core
-from the registry: a git ref is only ever temporary. A change it needs from core or
-g2a-protocol is made there and released first.
+Hosting core ties this repository to core's release train, and the harnesses' with
+it. Its `agents` version is bounded by their peer ranges and its `@cloudflare/think`
+version by the harnesses', so a dependency round here follows theirs rather than
+running ahead of it, and it depends on both from the registry: a git ref is only
+ever temporary. Think's own packages, `@cloudflare/think`, `@cloudflare/computer` and
+`just-bash`, are direct dependencies here, because the harnesses leave them to the
+agent that runs Think. A change it needs from core, the harnesses or g2a-protocol is
+made there and released first.
 
 The card and endpoint checks stay here; the verification chain stays in core. They
 are not the same check and must not be made to look like one.

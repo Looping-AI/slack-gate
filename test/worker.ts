@@ -5,10 +5,11 @@ import {
   scriptedModel,
   type MockStep,
   type ModelTurnView
-} from "@dynamicagents/agents-core/testing";
+} from "@dynamicagents/agents-harnesses/think/testing";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import type { Harness } from "@dynamicagents/agents-core";
+import { thinkHarness } from "@dynamicagents/agents-harnesses/think";
 import { AdminIdentity, AdminSession } from "@/agents/admin/agent";
 import {
   OnboardingIdentity,
@@ -221,7 +222,7 @@ export class TestAdminSession extends AdminSession {
 
 export class TestAdminIdentity extends AdminIdentity {
   protected override harness(): Harness {
-    return this.thinkHarness(TestAdminSession);
+    return thinkHarness(this, TestAdminSession);
   }
 }
 
@@ -239,6 +240,6 @@ export class TestOnboardingSession extends OnboardingSession {
 
 export class TestOnboardingIdentity extends OnboardingIdentity {
   protected override harness(): Harness {
-    return this.thinkHarness(TestOnboardingSession);
+    return thinkHarness(this, TestOnboardingSession);
   }
 }

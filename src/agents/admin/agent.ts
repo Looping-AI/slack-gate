@@ -1,5 +1,6 @@
 import { StepAgent } from "@dynamicagents/agents-core/agent";
 import type { DefinitionDefaults, Harness } from "@dynamicagents/agents-core";
+import { thinkHarness } from "@dynamicagents/agents-harnesses/think";
 import type { ToolSet } from "ai";
 import { verifyRemoteAgentEndpoint } from "@/a2a/card-verify";
 import { InvalidEndpointError, originOf } from "@/a2a/endpoint";
@@ -74,7 +75,7 @@ export class AdminIdentity extends StepAgent<Env> {
   }
 
   protected harness(): Harness {
-    return this.thinkHarness(AdminSession);
+    return thinkHarness(this, AdminSession);
   }
 }
 

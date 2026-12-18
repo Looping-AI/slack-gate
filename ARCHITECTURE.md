@@ -42,7 +42,8 @@ maintenance Workflows.
 ### Built-in agents (`@dynamicagents/agents-core` tenants)
 
 Two agents ship in this repo, built on [`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core)
-and its `think` harness — the same foundation a remote agent from
+and the `think` harness from
+[`@dynamicagents/agents-harnesses`](https://github.com/dynamicagents/agents-harnesses) — the same foundation a remote agent from
 `Looping-AI/coding-agents` stands on. Each is a core **tenant** (`src/agents/<tenant>/`):
 
 - a **task host** that owns its A2A tasks;

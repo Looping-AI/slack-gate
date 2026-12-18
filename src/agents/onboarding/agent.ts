@@ -1,4 +1,5 @@
 import type { DefinitionDefaults, Harness } from "@dynamicagents/agents-core";
+import { thinkHarness } from "@dynamicagents/agents-harnesses/think";
 import { StepAgent } from "@dynamicagents/agents-core/agent";
 import type { ToolSet } from "ai";
 import { turnAuthorId } from "@/a2a/turn";
@@ -70,6 +71,6 @@ export class OnboardingIdentity extends StepAgent<Env> {
   }
 
   protected harness(): Harness {
-    return this.thinkHarness(OnboardingSession);
+    return thinkHarness(this, OnboardingSession);
   }
 }
