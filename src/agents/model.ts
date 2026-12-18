@@ -5,7 +5,7 @@ import {
   catalogModel,
   gatewayLogFields,
   type GatewayCorrelation
-} from "@dynamicagents/agents-core/model";
+} from "@dynamicagents/agents-harnesses/think/model";
 import { AI_GATEWAY_ID, CHAT_MODEL } from "@/config";
 
 /**
@@ -37,12 +37,13 @@ export function agentModel(
 }
 
 /**
- * The turn core configured, at {@link CHAT_MODEL}'s reasoning effort.
+ * The turn the think harness configured, at {@link CHAT_MODEL}'s reasoning
+ * effort.
  *
  * `catalogModel` takes no effort, so it goes on the turn: Think hands a turn's
  * `providerOptions` to the model call, and the `openai` key is what the
- * Responses API reads as `reasoning.effort`. Core's own `beforeTurn` sets no
- * `providerOptions`, so replacing the `openai` key loses nothing of its.
+ * Responses API reads as `reasoning.effort`. The harness's own `beforeTurn`
+ * sets no `providerOptions`, so replacing the `openai` key loses nothing of its.
  */
 export function withChatReasoning(base: TurnConfig | void): TurnConfig {
   return {

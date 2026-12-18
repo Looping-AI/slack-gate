@@ -1,5 +1,5 @@
 import type { ThinkModel, TurnConfig, TurnContext } from "@cloudflare/think";
-import { ThinkSessionAgent } from "@dynamicagents/agents-core/agent";
+import { ThinkSessionAgent } from "@dynamicagents/agents-harnesses/think";
 import type { LanguageModel, ToolSet } from "ai";
 import { COMPACT_AFTER_TOKENS, COMPACT_TAIL_TOKENS } from "@/config";
 import type { BuiltinTenant } from "./identity";
@@ -63,7 +63,10 @@ export abstract class BuiltinSession extends ThinkSessionAgent<Env> {
     });
   }
 
-  /** The turn core configures, at the chat model's reasoning effort. */
+  /**
+   * The turn the think harness configures, at the chat model's reasoning
+   * effort.
+   */
   override async beforeTurn(ctx: TurnContext): Promise<TurnConfig | void> {
     return withChatReasoning(await super.beforeTurn(ctx));
   }

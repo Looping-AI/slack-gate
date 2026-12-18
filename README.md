@@ -190,7 +190,7 @@ ARCHITECTURE.md   # Agent design, routing, and future A2A layer
 ## What's included
 
 - **Slack webhook handler** — URL verification + event routing
-- **Built-in agents** — an admin agent for the agent registry and an onboarding concierge per DM, running on [`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core) and OpenAI `gpt-6-luna` through AI Gateway (no provider API key in the Worker)
+- **Built-in agents** — an admin agent for the agent registry and an onboarding concierge per DM, running on [`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core) and the `think` harness from [`@dynamicagents/agents-harnesses`](https://github.com/dynamicagents/agents-harnesses), with OpenAI `gpt-6-luna` through AI Gateway (no provider API key in the Worker)
 - **Task scheduling** — One-time, delayed, and cron-based reminders posted back to Slack
 - **Durable Object persistence** — SQLite-backed state via the Agents SDK
 - **CI/CD** — GitHub Actions sanity check (format + lint + TypeScript) on every push, and automatic deploy to Cloudflare on every green merge to `main`
