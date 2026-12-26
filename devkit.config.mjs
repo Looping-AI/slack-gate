@@ -2,8 +2,8 @@
  * What the devkit checkers read here, a section per checker.
  *
  * The checkers themselves are the `@dynamicagents/devkit` devDependency; its
- * README is the home of what each one fails on and of every key below. This file
- * is only what is this repo's.
+ * README says what each one fails on and what every key below means. This file
+ * holds only what is specific to this repository.
  */
 export default {
   references: {
