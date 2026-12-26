@@ -970,6 +970,15 @@ describe("admin tools — self_set_display_name", () => {
     );
   });
 
+  it("rejects a name that is nothing once cleaned, and keeps the current one", async () => {
+    await selfSetDisplayName({ displayName: "Ops Bot" });
+
+    expect(
+      await selfSetDisplayName({ displayName: "\u0000\u0007" })
+    ).toHaveProperty("error");
+    expect((await getAgent("admin"))?.displayName).toBe("Ops Bot");
+  });
+
   it("rejects a display name carrying a channel-wide mention, either spelling", async () => {
     for (const displayName of ["Ops <!channel> Bot", "Ops @here Bot"]) {
       const res = (await selfSetDisplayName({ displayName })) as {

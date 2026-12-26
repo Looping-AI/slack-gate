@@ -36,12 +36,13 @@ export default defineConfig({
   },
   test: {
     setupFiles: ["./test/setup.ts"],
-    // `test/import-d1.spec.ts` makes one copy fail. That resets the object, which
-    // the runtime reports as a rejection of its own that no code can catch.
+    // `test/import-d1.spec.ts` makes a copy fail, before it writes and halfway
+    // through. Each resets the object, which the runtime reports as a rejection of
+    // its own that no code can catch.
     onUnhandledError: (error) =>
       !(
         "durableObjectReset" in error &&
-        error.message.includes("no such table: agent_channels")
+        /no such table: agent_channels|copy stopped halfway/.test(error.message)
       )
   },
   plugins: [

@@ -1,7 +1,10 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { env } from "cloudflare:workers";
-import { hasSlackBroadcast } from "@dynamicagents/gates-adapters/slack";
+import {
+  hasSlackBroadcast,
+  sanitizeSlackText
+} from "@dynamicagents/gates-adapters/slack";
 import { CONTEXT_SCOPES, type ContextScope } from "@dynamicagents/gates-core";
 import {
   AgentCardVerificationError,
@@ -561,7 +564,9 @@ export async function selfSetDisplayName(
   const rejected = ensureNoBroadcastName(args.displayName);
   if (rejected) return rejected;
 
-  if (!args.displayName.trim())
+  // Judged as it will be stored: core stores a name that sanitizes to nothing as
+  // none at all, which would clear the current one and report success.
+  if (!sanitizeSlackText(args.displayName).trim())
     return { error: "Display name cannot be empty." };
   const admin = await updateAgent("admin", { displayName: args.displayName });
   return {

@@ -5,6 +5,7 @@ import {
 } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { GateRegistry as CoreGateRegistry } from "@dynamicagents/gates-core/worker";
 import type { GateRegistry } from "@/import-d1";
 
 /**
@@ -158,6 +159,38 @@ describe("the registry's copy of D1", () => {
 
     await env.DB.prepare("ALTER TABLE away RENAME TO agent_channels").run();
     expect(await registry().listAgents()).toHaveLength(4);
+    expect(await registry().listChannelsForAgents(["gate-dev"])).toHaveLength(
+      2
+    );
+  });
+
+  it("keeps nothing of a copy that fails halfway, and starts the next one clean", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // Channels are copied after the agents, so by now every agent is written.
+    const written: string[][] = [];
+    vi.spyOn(
+      CoreGateRegistry.prototype,
+      "attachAgentChannel"
+    ).mockImplementationOnce(function (this: CoreGateRegistry) {
+      written.push(this.listAgents().map((a) => a.name));
+      throw new Error("copy stopped halfway");
+    });
+    await expect(registry().listAgents()).rejects.toThrow(/stopped halfway/);
+    expect(written).toEqual([expect.arrayContaining(["gate-dev", "retired"])]);
+
+    // What the next copy finds when it starts: core's own rows, and no others.
+    const found: string[][] = [];
+    const register = CoreGateRegistry.prototype.registerAgent;
+    vi.spyOn(
+      CoreGateRegistry.prototype,
+      "registerAgent"
+    ).mockImplementationOnce(function (this: CoreGateRegistry, ...args) {
+      found.push(this.listAgents().map((a) => a.name));
+      return register.apply(this, args);
+    });
+    expect(await registry().listAgents()).toHaveLength(4);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.sort()).toEqual(["admin", "onboarding"]);
     expect(await registry().listChannelsForAgents(["gate-dev"])).toHaveLength(
       2
     );
