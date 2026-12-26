@@ -29,7 +29,6 @@ import {
  */
 
 export * from "@/server";
-export { GateRegistry as CoreGateRegistry } from "@dynamicagents/gates-core/worker";
 export { default } from "@/server";
 
 /** What a scripted built-in says when nothing in its script claims the turn. */

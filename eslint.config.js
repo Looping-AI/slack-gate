@@ -39,8 +39,7 @@ export default tseslint.config(
       "worker-configuration.d.ts",
       "node_modules/",
       ".wrangler/",
-      "dist/",
-      "migrations/"
+      "dist/"
     ]
   }
 );

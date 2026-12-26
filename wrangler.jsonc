@@ -96,19 +96,9 @@
       "deleted_classes": ["Artifacts"]
     },
     {
-      // gates-core's registry, which copies this gate's D1 once, when it first
-      // starts (`src/import-d1.ts`).
+      // gates-core's registry.
       "tag": "v9",
       "new_sqlite_classes": ["GateRegistry"]
-    }
-  ],
-  // Read once more, by that copy, and by nothing else. The next release drops it.
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "da-registry",
-      "database_id": "d477d975-6356-4233-9f50-89dc21df5e3a",
-      "migrations_dir": "migrations"
     }
   ],
   "triggers": {

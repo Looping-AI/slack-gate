@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
-import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import path from "path";
 // The realm-neutral slice: this file runs in Node, and the `/testing` barrel
 // pulls in `cloudflare:test`, which fails at load here.
@@ -25,9 +25,6 @@ process.env.A2A_SIGNING_KEY ??= JSON.stringify(TEST_AGENT_PRIVATE_JWK);
 // Core's edge accepts a gate token only from `GATE_ORIGINS`.
 const PUBLIC_ORIGIN = "https://gate.test";
 
-// The old database's schema, for `test/import-d1.spec.ts` to copy a registry from.
-const migrations = await readD1Migrations("./migrations");
-
 export default defineConfig({
   resolve: {
     alias: {
@@ -35,15 +32,7 @@ export default defineConfig({
     }
   },
   test: {
-    setupFiles: ["./test/setup.ts"],
-    // `test/import-d1.spec.ts` makes a copy fail, before it writes and halfway
-    // through. Each resets the object, which the runtime reports as a rejection of
-    // its own that no code can catch.
-    onUnhandledError: (error) =>
-      !(
-        "durableObjectReset" in error &&
-        /no such table: agent_channels|copy stopped halfway/.test(error.message)
-      )
+    setupFiles: ["./test/setup.ts"]
   },
   plugins: [
     cloudflareTest({
@@ -54,7 +43,6 @@ export default defineConfig({
       remoteBindings: false,
       miniflare: {
         bindings: {
-          TEST_MIGRATIONS: migrations,
           PUBLIC_ORIGIN,
           GATE_ORIGINS: PUBLIC_ORIGIN,
           SLACK_TEAM_ID: "T0GATETEST",
@@ -67,12 +55,7 @@ export default defineConfig({
         // no session, since a facet's storage lives under its bound parent,
         // but the pool marks only bound classes as Durable Object classes, so
         // without them no session is created.
-        //
-        // The registry is core's own, because the one deployed first copies D1,
-        // which the specs do not have. That one is bound apart, for its spec.
         durableObjects: {
-          GATE_REGISTRY: { className: "CoreGateRegistry", useSQLite: true },
-          IMPORTING_REGISTRY: { className: "GateRegistry", useSQLite: true },
           AdminIdentity: { className: "TestAdminIdentity", useSQLite: true },
           OnboardingIdentity: {
             className: "TestOnboardingIdentity",
