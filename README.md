@@ -158,8 +158,6 @@ ADMIN_CHANNEL_ID=C0123456789
 
 Keep these four out of `.env`: `wrangler deploy --secrets-file .env` uploads everything in it, and your tunnel's address would reach production.
 
-The registry still copies the old D1 database when it first starts, so give it one: `npm run db:migrate:local`, once.
-
 ### Option A — Built-in tunnel (quickest)
 
 `wrangler dev` has a built-in tunnel: once the dev server is running, press **`t`** in the terminal. It starts a temporary `trycloudflare.com` URL and prints it.
@@ -248,10 +246,9 @@ Every merge to `main` deploys automatically:
 
 1. The test workflow runs the full check suite.
 2. On a green run, and only if that commit is still `main`'s tip, the deploy
-   workflow applies pending D1 migrations (`npm run db:migrate`) and publishes
-   the Worker (`npx wrangler deploy`) — the same two commands an operator
-   would run by hand. An older commit whose run finished late stands aside
-   rather than roll production back.
+   workflow publishes the Worker with `npx wrangler deploy`, the command an
+   operator would run by hand. An older commit whose run finished late stands
+   aside rather than roll production back.
 3. A smoke check polls `/.well-known/jwks.json` until the Worker answers 200.
    It shows the domain still serves; it cannot tell the new version from the
    old.
@@ -260,10 +257,9 @@ Required one-time configuration:
 
 - A GitHub environment named `deployment` holding two secrets:
   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token needs Account ›
-  Workers Scripts › Edit, Account › D1 › Edit for the migrations, and Zone ›
-  Workers Routes › Edit on the custom domain's zone, which every deploy
-  re-asserts. Bound resources such as Workers AI need no scope of
-  their own to deploy against.
+  Workers Scripts › Edit, and Zone › Workers Routes › Edit on the custom
+  domain's zone, which every deploy re-asserts. Bound resources such as
+  Workers AI need no scope of their own to deploy against.
 - The Worker runtime secrets (`SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`,
   `GATE_JWT_PRIVATE_KEY`, `A2A_SIGNING_KEY`) are deliberately not stored in
   GitHub. Set them

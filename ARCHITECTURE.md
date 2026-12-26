@@ -97,6 +97,3 @@ The gate's address, its Slack workspace and its admin channel are not stored. Th
 A built-in's history lives in each session's own storage, where core compacts it past a threshold
 into a summary and keeps it searchable, and its memory in its identity's, shared by its sessions.
 Avatars are in `AvatarStore`.
-
-**The registry was in D1 until version 2.** `src/import-d1.ts` copies it into the Durable Object the
-first time that starts. The next release removes the copy, the `DB` binding and `migrations/`.

@@ -23,7 +23,7 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main'
     # A second green merge waits for an in-flight deploy rather than killing it
-    # mid-migration. A newer arrival does replace one still *pending*: every
+    # halfway. A newer arrival does replace one still *pending*: every
     # deploy ships all of main, so the one it replaces has nothing left to ship.
     concurrency:
       group: deploy
@@ -77,14 +77,6 @@ jobs:
             echo "main has moved on to $tip; not deploying $SHA over it."
             echo "current=false" >>"$GITHUB_OUTPUT"
           fi
-
-      # Migrations first, as by hand, so the Worker that is still live must
-      # tolerate the new schema until its replacement is.
-      - if: steps.tip.outputs.current == 'true'
-        run: npm run db:migrate
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # No --env: the same Worker a hand deploy publishes. The message records
       # which commit each version came from.

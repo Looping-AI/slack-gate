@@ -24,10 +24,10 @@ const gate = createGate<Env>({
 // `wrangler.jsonc` from this module's exports.
 export {
   CancelWorkflow,
+  GateRegistry,
   MessageWorkflow
 } from "@dynamicagents/gates-core/worker";
 export { ReconcileWorkflow } from "@dynamicagents/gates-adapters/slack";
-export { GateRegistry } from "@/import-d1";
 
 // The built-in agents. Per tenant: the task host that owns its A2A tasks, the
 // identity that runs each task's job, and the session each A2A context runs in,
