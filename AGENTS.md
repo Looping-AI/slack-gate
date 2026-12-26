@@ -1,32 +1,29 @@
 # AGENTS.md — working in `slack-gate`
 
-Looping AI's Slack-anchored gate, which `slack.loopingai.org`
-runs from `main`. Its Worker is named `slack-gate`, like the repository. It is not a template,
-and it is built on the Dynamic Agents framework, which is developed in
-[`dev-gates`](https://github.com/dynamicagents/dev-gates) and
+Looping AI's Slack gate, which `slack.loopingai.org` runs from `main`. Its Worker is named
+`slack-gate`, like the repository. It is not a template: it installs the Dynamic Agents
+framework, which is developed in [`dev-gates`](https://github.com/dynamicagents/dev-gates) and
 [`dev-agents`](https://github.com/dynamicagents/dev-agents), not here.
 
 ## What it stands on
 
-It hosts its built-in agents — admin and onboarding — on
-`@dynamicagents/agents-core`, as core tenants in its own Worker, each running the
-`think` harness from `@dynamicagents/agents-harnesses`. It still **calls
-them through core's A2A edge exactly as it calls a remote agent**: the same
-gate token, the same push callback to `/a2a/notifications`, only handed
-over in-process. So
-`@dynamicagents/g2a-protocol` stays the one coupling on the wire, built-in or remote.
+**The gate is not in this repository.** Routing, dispatch, callbacks, deadlines, prompts and the
+registry are `@dynamicagents/gates-core`; everything Slack is `@dynamicagents/gates-adapters/slack`.
+What is here is the entry module that installs them, this deployment's configuration, and the
+built-in agents. `ARCHITECTURE.md` says which file holds what. A change to how the gate behaves is
+made in those packages and released first: never patch around one here.
 
-Hosting core ties this repository to core's release train, and the harnesses' with
-it. Its `agents` version is bounded by their peer ranges and its `@cloudflare/think`
-version by the harnesses', so a dependency round here follows theirs rather than
-running ahead of it, and it depends on both from the registry: a git ref is only
-ever temporary. Think's own packages, `@cloudflare/think`, `@cloudflare/computer` and
-`just-bash`, are direct dependencies here, because the harnesses leave them to the
-agent that runs Think. A change it needs from core, the harnesses or g2a-protocol is
-made there and released first.
+It hosts its built-in agents, admin and onboarding, on `@dynamicagents/agents-core`, each running
+the `think` harness from `@dynamicagents/agents-harnesses`. gates-core still **calls them exactly as
+it calls a remote agent**, with the same token and the same push callback, only handed over
+in-process. So `@dynamicagents/g2a-protocol` stays the one coupling on the wire.
 
-The card and endpoint checks stay here; the verification chain stays in core. They
-are not the same check and must not be made to look like one.
+Hosting them ties this repository to four release trains. Its `agents` version is bounded by the
+peer ranges of agents-core and the harnesses, and its `@cloudflare/think` version by the
+harnesses', so a dependency round here follows theirs rather than running ahead of it. All four
+packages come from the registry: a git ref is only ever temporary. Think's own packages,
+`@cloudflare/think`, `@cloudflare/computer` and `just-bash`, are direct dependencies here, because
+the harnesses leave them to the agent that runs Think.
 
 ## Verifying
 
@@ -53,7 +50,7 @@ which is where Claude Code looks. Both are committed, so a clone carries its ski
 **The Cloudflare skills are the reference for the platform: use them instead of recalling
 it.** They retrieve current documentation rather than relying on training data, which for
 Workers APIs and limits goes stale fast. Reach for them before answering from memory about
-bindings, limits, compatibility dates, D1, or Durable Object and Workflow rules. This file
+bindings, limits, compatibility dates, or Durable Object and Workflow rules. This file
 should not grow a copy of what they already say.
 
 A skill is installed for both agents, so the CLI writes it once into `.agents/skills/` and
@@ -68,13 +65,13 @@ DISABLE_TELEMETRY=1 npx skills update -p -y    # refresh the copies and skills-l
 
 ## Commands
 
-| Command               | Purpose                                                                                      |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| `npx wrangler dev`    | Local development                                                                            |
-| `npx wrangler deploy` | Deploy to Cloudflare                                                                         |
-| `npm run types`       | Generate TypeScript types (runtime + Env)                                                    |
-| `npm run check`       | Format, lint, typecheck, verify types and the paths comments name, audit test storage resets |
-| `npm run keygen`      | Print a new Ed25519 signing key (devkit's `devkit-keygen`)                                   |
+| Command               | Purpose                                                           |
+| --------------------- | ----------------------------------------------------------------- |
+| `npx wrangler dev`    | Local development                                                 |
+| `npx wrangler deploy` | Deploy to Cloudflare                                              |
+| `npm run types`       | Generate TypeScript types (runtime + Env)                         |
+| `npm run check`       | Format, lint, typecheck, verify types and the paths comments name |
+| `npm run keygen`      | Print a new Ed25519 signing key (devkit's `devkit-keygen`)        |
 
 ## Debugging production (`npm run cf`)
 
@@ -105,34 +102,21 @@ into `.agents/skills/`: the next `npx skills update` overwrites the installed co
 
 Follow Cloudflare's generated-types flow (https://developers.cloudflare.com/workers/languages/typescript/#generate-types):
 
-- `wrangler types` generates `worker-configuration.d.ts` — **both** runtime globals (`D1Database`, `Ai`, `Workflow`, …) and the `Env` interface — matched to our `compatibility_date`/`compatibility_flags`. This file is committed to git.
+- `wrangler types` generates `worker-configuration.d.ts` — **both** runtime globals (`DurableObjectState`, `Ai`, `Workflow`, …) and the `Env` interface — matched to our `compatibility_date`/`compatibility_flags`. This file is committed to git.
 - Do **not** add or reference `@cloudflare/workers-types`. Runtime types come from `wrangler types`, not the npm package (which is only for shared libraries). `tsconfig` points at `worker-configuration.d.ts`, not the package.
 - After changing bindings or compat settings in `wrangler.jsonc`, run `npm run types` and commit the regenerated `worker-configuration.d.ts`.
 - `npm run check` (pre-commit + CI) runs `wrangler types --check` first and fails if the committed types are stale — so never hand-edit the generated file.
 
 ## Code Conventions
 
-### `src/db/models/`
+### `test/`
 
-Order exported functions in CRUD sequence: **Create → Read → Update → Delete**.
-Upserts count as Create. Helpers that delegate to a core CRUD function follow their
-own thematic grouping but the core operations must appear in CRUD order first.
+Specs here test what this repository adds. How the gate itself behaves is tested in the packages.
 
-### `test/` — a spec declares its own storage reset
-
-`test/setup.ts` runs for every spec and does one thing: clear the JWKS cache, which
-is cheap and whose absence surfaces as another file's failure.
-
-Resetting D1 and Durable Object storage is **per file**. A spec that reads or writes
-storage calls `useStorageReset()` (`test/helpers/storage.ts`) once, directly under
-its imports and above every other hook — hooks run in registration order, so a
-`beforeEach` registered later seeds onto the clean slate rather than being wiped by
-it. A spec that touches no storage does not call it and does not pay the migration
-replay, which is most of the suite's runtime.
-
-When unsure, call it: an unnecessary reset is slow, a missing one is flaky.
-`scripts/check-storage-reset.mjs` (part of `npm run check`) fails the build on a spec
-that can reach storage — directly or through a `test/` helper — without the call.
+`test/setup.ts` runs for every spec: it empties the storage and the cached signing keys before each
+case, so nothing has to be declared per file. `test/worker.ts` is the deployed Worker with the
+built-ins on a scripted model, and `test/builtins.spec.ts` runs them end to end, from a signed Slack
+event to the reply.
 
 ## Copilot reviews a pull request once
 

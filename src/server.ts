@@ -1,129 +1,49 @@
-import { handleSlackEvent } from "@/slack-webhook-handler";
-import { handleSlackInteractivity } from "@/slack-interactivity-handler";
-import { handleArtifactRoute } from "@dynamicagents/agents-core/artifacts";
-import { JWKS_PATH } from "@dynamicagents/g2a-protocol";
-import { getPublicJwks } from "@/auth/agent-outbound";
-import {
-  handleRemoteAgentNotification,
-  NOTIFICATIONS_PATH
-} from "@/a2a/notifications/remote";
-import { agentsWorker, isAgentsRoute } from "@/agents/worker";
-import { avatarStoreFor } from "@/agents/avatar-store";
+import { env } from "cloudflare:workers";
+import { slackAdapter } from "@dynamicagents/gates-adapters/slack";
+import { createGate } from "@dynamicagents/gates-core/worker";
+import { builtins } from "@/builtins";
+import { GATE_POLICY } from "@/config";
 
-// Cloudflare resolves Workflow + Durable Object class_names (wrangler.jsonc)
-// from the entry module's exports.
-export { MessageWorkflow } from "./workflows/message";
-export { LifecycleWorkflow } from "./workflows/lifecycle";
-export { ReconcileWorkflow } from "./workflows/reconcile";
-export { ReactionWorkflow } from "./workflows/reaction";
-export { CancelWorkflow } from "./workflows/cancel";
-export { MaintenanceWorkflow } from "./workflows/maintenance";
+/**
+ * The gate: gates-core, on Slack, with this Worker's own built-in agents.
+ *
+ * Installed at the top level because every Workflow and Durable Object loads this
+ * module too, and core reads what is installed here from inside them.
+ */
+const gate = createGate<Env>({
+  adapter: slackAdapter({ teamId: env.SLACK_TEAM_ID }),
+  builtins,
+  options: {
+    publicOrigin: env.PUBLIC_ORIGIN,
+    adminChannelId: env.ADMIN_CHANNEL_ID,
+    ...GATE_POLICY
+  }
+});
 
-// The built-in agents — `@dynamicagents/agents-core` tenants. Per tenant: the
-// task host that owns its A2A tasks, the identity that runs each task's job,
-// and the session each A2A context runs in, which is exported under its own
-// name though nothing binds it (see src/agents/worker.ts for how they are
-// mounted). Core's one-step workflow runs every tenant's tasks.
-export { AdminHost } from "./agents/admin/host";
-export { AdminIdentity, AdminSession } from "./agents/admin/agent";
-export { OnboardingHost } from "./agents/onboarding/host";
+// Cloudflare resolves every Workflow and Durable Object `class_name` in
+// `wrangler.jsonc` from this module's exports.
+export {
+  CancelWorkflow,
+  MessageWorkflow
+} from "@dynamicagents/gates-core/worker";
+export { ReconcileWorkflow } from "@dynamicagents/gates-adapters/slack";
+export { GateRegistry } from "@/import-d1";
+
+// The built-in agents. Per tenant: the task host that owns its A2A tasks, the
+// identity that runs each task's job, and the session each A2A context runs in,
+// which is exported under its own name though nothing binds it (see
+// `src/agents/worker.ts`). Core's one-step workflow runs every tenant's tasks.
+export { AdminHost } from "@/agents/admin/host";
+export { AdminIdentity, AdminSession } from "@/agents/admin/agent";
+export { OnboardingHost } from "@/agents/onboarding/host";
 export {
   OnboardingIdentity,
   OnboardingSession
-} from "./agents/onboarding/agent";
+} from "@/agents/onboarding/agent";
 export { OneStepWorkflow } from "@dynamicagents/agents-core/workflow";
-export { AvatarStore } from "./agents/avatar-store";
+export { AvatarStore } from "@/agents/avatar-store";
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
-    const url = new URL(request.url);
-
-    // Public JWKS — the gate's Ed25519 signing public key(s). Remote (custom)
-    // A2A agents fetch this to verify the gate-identity JWT on each request.
-    // Only public key material is ever exposed; no secret is shared.
-    if (request.method === "GET" && url.pathname === JWKS_PATH) {
-      return Response.json(getPublicJwks(), {
-        headers: { "cache-control": "public, max-age=3600" }
-      });
-    }
-
-    // Slack webhook ingest — verify the signature, classify the event, trigger
-    // the matching durable Workflow, and ack within Slack's 3s budget. All agent
-    // work happens asynchronously inside the Workflow, never inline here. The
-    // gate's public origin (JWT issuer/jku anchor) is discovered inside
-    // handleSlackEvent, only after the Slack signature has been verified.
-    if (request.method === "POST" && url.pathname === "/slack/events") {
-      return handleSlackEvent(request, ctx);
-    }
-
-    // Slack Interactivity ingress — button clicks, select menus, and modal
-    // submissions from the human-in-the-loop prompts. Configured as the app's
-    // Interactivity Request URL (separate from the Events Request URL above, but
-    // sharing the same signing-secret verification). Verifies + acks within 3s;
-    // the approval/answer is routed back onto the paused A2A task off-path.
-    if (request.method === "POST" && url.pathname === "/slack/interactivity") {
-      return handleSlackInteractivity(request, ctx);
-    }
-
-    // Agent push-notification callback — every agent, remote or built-in, POSTs
-    // its A2A Task snapshots here. The handler authenticates the caller against
-    // its pinned card key + per-task token before posting the reply to Slack.
-    if (request.method === "POST" && url.pathname === NOTIFICATIONS_PATH) {
-      return handleRemoteAgentNotification(request);
-    }
-
-    // Agent avatars — generated by the admin agent and kept in the avatar
-    // store, keyed by agent name. DOs aren't publicly reachable, so this route
-    // forwards to it and the object returns the bytes (or 404) with a long
-    // immutable cache.
-    // Path: /icons/{name}/{key}.{ext} — {key} is a 16-char content-hash (see
-    // AvatarStore.putIcon). Pin the exact shape: a single trailing segment with
-    // no further slashes, so nothing else is ever forwarded. The workspace
-    // segment this path used to open with is gone, so URLs carrying one 404 —
-    // which is why the release that changed it cleared the stored ones.
-    const isIcon = /^\/icons\/[a-z0-9_-]+\/[a-f0-9]{16}\.[a-z0-9]+$/.test(
-      url.pathname
-    );
-    if (request.method === "GET" && isIcon) {
-      return avatarStoreFor(env).fetch(request);
-    }
-
-    // The built-ins' documents, under `/a/<kind>/<token>`: a signed link names
-    // what it opens, so core verifies it and reads the `ARTIFACTS` namespace
-    // with no lookup. Null for any other path.
-    const artifact = await handleArtifactRoute(request, env);
-    if (artifact) return artifact;
-
-    // The built-in agents' A2A endpoint: their JSON-RPC, card-signing JWKS and
-    // stub card. Dispatch normally reaches it in-process; it is public because
-    // a card has to be, and core's checks — this gate's token, minted for
-    // that tenant — are what guard it.
-    if (isAgentsRoute(url)) {
-      return agentsWorker(request, env);
-    }
-
-    return new Response("Not found", { status: 404 });
-  },
-
-  // Cron reconciliation (wrangler triggers.crons): the convergence backstop that
-  // repairs registry drift against Slack reality. Errors are logged, not
-  // rethrown — a failed run just retries on the next tick.
-  async scheduled(_controller: ScheduledController, env: Env) {
-    try {
-      const instance = await env.RECONCILE_WORKFLOW.create({});
-      console.log("Reconciliation workflow triggered", {
-        id: instance.id
-      });
-    } catch (err) {
-      console.error("Reconciliation failed", err);
-    }
-    try {
-      const instance = await env.MAINTENANCE_WORKFLOW.create({});
-      console.log("Maintenance workflow triggered", {
-        id: instance.id
-      });
-    } catch (err) {
-      console.error("Maintenance failed", err);
-    }
-  }
+  fetch: gate.fetch,
+  scheduled: gate.scheduled
 } satisfies ExportedHandler<Env>;

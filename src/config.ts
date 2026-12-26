@@ -1,16 +1,5 @@
 import type { Reconcile } from "@dynamicagents/agents-core/workflow";
-import type { ContextScope } from "@/db/schema";
-
-/**
- * Name of the one Slack channel whose members administer the agents.
- *
- * Reconcile resolves it to a channel id and stores that
- * (`SystemConfigKeys.ADMIN_CHANNEL_ID`); everything downstream compares against
- * the id, so a Slack rename — which keeps a channel's id — does not move the
- * admin. What moves it is this name matching a *different* channel: change it
- * only together with the channel it is meant to name.
- */
-export const ADMIN_CHANNEL_NAME = "da-agents-admin";
+import type { GateOptions } from "@dynamicagents/gates-core";
 
 /**
  * The one chat model every in-repo agent runs on, and the reasoning budget that
@@ -96,59 +85,27 @@ export const TASK_RECONCILE: Reconcile = {
 };
 
 /**
- * How long a human-in-the-loop prompt (an `input-required` task parked on a
- * Slack approval/question) stays open before the maintenance sweep expires it,
- * updates the Slack message, and signals a timeout back onto the A2A task so the
- * agent can finalize. 7 days: long enough that a genuine escalation is never
- * dropped over a weekend, bounded so parked rows don't linger indefinitely.
+ * What this gate decides for gates-core's options, beside its address and admin
+ * channel, which are variables of the Worker (`wrangler.jsonc`). Core holds no
+ * default of its own, so each number is written here and nowhere else.
  */
-export const HITL_REQUEST_TTL_SECONDS = 7 * 24 * 60 * 60;
+export const GATE_POLICY = {
+  /**
+   * How long a human-in-the-loop prompt stays open before the gate expires it and
+   * tells the agent. Long enough that an approval is never dropped over a weekend.
+   */
+  hitlTtlSeconds: 7 * 24 * 60 * 60,
 
-/**
- * How long an agent has to finish **one processing leg** — from the moment it is
- * handed the turn to the moment it delivers — before the gate cancels the task
- * itself and tells the user. The 🛑 stop reaction lives for exactly this long, so
- * the human keeps a working stop control for the whole run.
- *
- * **The default only, and the only place the number is written.** The budget is
- * per agent: every `agents` row carries its own `task_deadline_seconds`
- * (required, and with no database default), and this is the value
- * `registerAgent` writes when a caller registers an agent without naming one.
- * Changing it here is the whole change — the schema holds no default, so there
- * is nothing to update in the database, and the only `3600` in SQL is
- * migration 0021's one-time backfill of the rows that predate the column.
- *
- * A *leg*, not a task lifetime. The clock runs only while a task is `pending`;
- * parking on a human-in-the-loop prompt stops it (that stretch is human time,
- * bounded by {@link HITL_REQUEST_TTL_SECONDS} instead), and a human answer starts
- * a fresh leg of that agent's budget. Charging a slow human to the agent's budget
- * would kill approvals left over a weekend, which is the case that TTL exists for.
- *
- * Built-ins are held to it like any other agent, and are unmodifiable through
- * the admin tools, so they keep this value for good.
- */
-export const DEFAULT_TASK_DEADLINE_SECONDS = 60 * 60;
+  /**
+   * How long an agent registered without a deadline has to finish one leg of a
+   * task before the gate stops it and says so in the thread. The clock stops
+   * while the task waits for a person, whose answer starts a new leg.
+   */
+  defaultTaskDeadlineSeconds: 60 * 60,
 
-/**
- * How far an agent's A2A `contextId` reaches when it is registered without
- * naming one: one context, and so one session on the agent's side, per channel.
- * The scopes themselves are `CONTEXT_SCOPES` in `src/db/schema.ts`.
- *
- * **The default only, and the only place it is written**, as
- * {@link DEFAULT_TASK_DEADLINE_SECONDS} is: `agents.context_scope` has no
- * database default, `registerAgent` writes this on every insert that names no
- * scope, and the only `'channel'` in SQL is migration 0027's one-time backfill.
- *
- * Built-ins are unmodifiable through the admin tools, so they keep this value.
- */
-export const DEFAULT_CONTEXT_SCOPE: ContextScope = "channel";
+  /** Must exceed `hitlTtlSeconds`: a prompt still has to find its task's row. */
+  taskRetentionSeconds: 30 * 24 * 60 * 60,
 
-/**
- * How long a completed `agent_tasks` correlation row is kept in D1 before the
- * maintenance sweep removes it. The built-ins' own A2A tasks are core's, which
- * keeps them on a retention policy of its own.
- *
- * Must stay comfortably longer than {@link HITL_REQUEST_TTL_SECONDS}: a prompt
- * parked for the full 7 days must still find its row.
- */
-export const TASK_RETENTION_SECONDS = 30 * 24 * 60 * 60;
+  /** One session per channel, shared by its threads. */
+  defaultContextScope: "channel"
+} as const satisfies Omit<GateOptions, "publicOrigin" | "adminChannelId">;

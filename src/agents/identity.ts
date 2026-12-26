@@ -1,4 +1,5 @@
 import type { GateIdentity, RemoteIdentity } from "@dynamicagents/g2a-protocol";
+import type { BuiltinAgent } from "@dynamicagents/gates-core";
 
 /**
  * The identity the gate mints for a built-in tenant, and the one place its
@@ -20,8 +21,33 @@ import type { GateIdentity, RemoteIdentity } from "@dynamicagents/g2a-protocol";
  */
 export const BUILTIN_KIND = "local";
 
-/** The tenants this Worker hosts. */
-export type BuiltinTenant = "admin" | "onboarding";
+/**
+ * The tenants this Worker hosts, as the gate declares them. A name here is the
+ * one a built-in shows until it is given another: the registry stores none for it.
+ */
+export const BUILTIN_AGENTS = [
+  { name: "admin", displayName: "Agents Admin" },
+  { name: "onboarding", displayName: "Onboarding Agent" }
+] as const satisfies readonly BuiltinAgent[];
+
+export type BuiltinTenant = (typeof BUILTIN_AGENTS)[number]["name"];
+
+/** Whether an agent's name is a built-in's, which no registered agent may take. */
+export function isBuiltinName(name: string): boolean {
+  return BUILTIN_AGENTS.some((agent) => agent.name === name);
+}
+
+/** The name an agent shows: its own, or the one declared here for a built-in. */
+export function shownName(agent: {
+  name: string;
+  displayName: string | null;
+}): string | null {
+  return (
+    agent.displayName ??
+    BUILTIN_AGENTS.find(({ name }) => name === agent.name)?.displayName ??
+    null
+  );
+}
 
 /**
  * The admin's instance key. A constant, because there is one admin: it used to
@@ -44,6 +70,11 @@ export function onboardingIdentity(dmChannelId: string): RemoteIdentity {
     name: "onboarding",
     kind: BUILTIN_KIND
   };
+}
+
+/** Whether a Slack channel is a direct message: `D…`, where a channel is `C…` or `G…`. */
+export function isDmChannel(channelId: string): boolean {
+  return channelId.startsWith("D");
 }
 
 const ONBOARDING_KEY = /^onboarding:(D[A-Z0-9]+)$/;

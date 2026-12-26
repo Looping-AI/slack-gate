@@ -1,39 +1,34 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
-import type { VerifiedAgentCard } from "@/a2a/card-verify";
+import { env } from "cloudflare:workers";
 import {
-  type AgentRow,
-  type ContextScope,
-  type NotifyOn,
+  hasSlackBroadcast,
+  sanitizeSlackText
+} from "@dynamicagents/gates-adapters/slack";
+import { CONTEXT_SCOPES, type ContextScope } from "@dynamicagents/gates-core";
+import {
+  AgentCardVerificationError,
+  approveAgentDomain,
+  attachAgentChannel,
+  detachAgentChannel,
   getAgent,
   getAgentChannels,
+  getAllowedRemoteAgentDomains,
+  InvalidEndpointError,
+  isAdminChannel,
   listAgents,
   listChannelsForAgents,
   registerAgent,
-  updateAgent,
   unregisterAgent,
-  attachAgentChannel,
-  detachAgentChannel
-} from "@/db/models/agents";
-import { isDmChannel } from "@/router/resolve";
-import {
-  getAllowedRemoteAgentDomains,
-  setAllowedRemoteAgentDomains,
-  getPublicUrl,
-  isAdminChannel,
-  setAdminIconUrl,
-  setAdminDisplayName
-} from "@/db/models/app-configs";
-// The gate default a create without a deadline is written with. Its
-// companion figure — the 6-minute delivery grace, below which a deadline is in
-// practice enforced at the grace mark — is prose in the descriptions below
-// rather than an import: `DELIVERY_RETRY_GRACE_SECONDS` lives in
-// `src/workflows/reaction.ts`, and importing it here would pull the
-// `WorkflowEntrypoint` module into the admin tools.
-import { DEFAULT_TASK_DEADLINE_SECONDS } from "@/config";
-import { CONTEXT_SCOPES } from "@/db/schema";
-import { SHARED_INFRA_ROOTS } from "@/a2a/endpoint";
-import { hasSlackBroadcast, sanitizeDisplayName } from "@/util/slack-text";
+  updateAgent,
+  withdrawAgentDomain,
+  type AgentRow,
+  type CardSigningPin,
+  type NotifyOn,
+  type VerifiedAgentCard
+} from "@dynamicagents/gates-core/agents";
+import { GATE_POLICY } from "@/config";
+import { isBuiltinName, isDmChannel, shownName } from "../identity";
 import {
   buildAvatarPrompt,
   buildAgentAvatarPrompt,
@@ -41,7 +36,7 @@ import {
 } from "./avatar";
 
 /**
- * Admin tools — registry CRUD on D1. One flat, single-purpose tool per action,
+ * Admin tools — registry CRUD on the gate's registry. One flat, single-purpose tool per action,
  * grouped by domain prefix: `agents_*` (read/create/update/delete, allow/revoke
  * a channel, regenerate an avatar, re-pin a key, and the `agents_domains_*`
  * allowlist) and `self_*` (the admin's own avatar + display name). No
@@ -63,7 +58,7 @@ export interface AdminToolDeps {
   /**
    * Validates a custom agent's endpoint (SSRF policy) and verifies its signed
    * AgentCard, returning the signing identity to pin. Injected so the pure
-   * handlers stay offline-testable; production binds it to the live verifier.
+   * handlers stay offline-testable; production binds it to core's `verifyAgent`.
    */
   verifyEndpoint: EndpointVerifier;
   /**
@@ -84,14 +79,15 @@ export interface AdminToolDeps {
   ) => Promise<{ key: string; contentType: string }>;
 }
 
-/** Verify a remote agent endpoint + signed card; resolves to pin and card-derived metadata. */
+/**
+ * Verify a remote agent endpoint + signed card; resolves to pin and card-derived
+ * metadata. Given `pinned`, it refuses a card signed by any other key.
+ */
 export type EndpointVerifier = (
   endpoint: string,
-  tenantId: string
+  tenantId: string,
+  pinned?: CardSigningPin
 ) => Promise<VerifiedAgentCard>;
-
-/** A reserved/built-in agent name that registry CRUD must never touch. */
-const RESERVED_NAMES = new Set(["admin", "onboarding"]);
 
 type ToolResult = Record<string, unknown>;
 
@@ -99,7 +95,7 @@ function shape(a: AgentRow, channels: string[]): ToolResult {
   return {
     name: a.name,
     kind: a.kind,
-    displayName: a.displayName,
+    displayName: shownName(a),
     iconUrl: a.iconUrl,
     enabled: a.enabled,
     notifyOn: a.notifyOn,
@@ -118,13 +114,12 @@ async function present(a: AgentRow): Promise<ToolResult> {
 
 /**
  * Reject a caller-chosen display name that carries a channel-wide mention, in
- * either spelling (`<!channel>` or a plain `@channel`). The model-layer writers
- * neutralize such a name unconditionally, which is what keeps card-derived names
- * free of one; here — where a human picked the name through the admin — refusing
+ * either spelling (`<!channel>` or a plain `@channel`). Core neutralizes one in
+ * every name it stores, which is what keeps card-derived names free of it; here — where a human picked the name through the admin — refusing
  * beats silently storing a name that reads differently than they asked for.
  *
- * Channel-wide mentions are all this and the writers guard against: a name is
- * made safe to render in Slack, and nothing more.
+ * Channel-wide mentions are all this and core guard against: a name is made safe
+ * to render in Slack, and nothing more.
  */
 function ensureNoBroadcastName(displayName?: string): ToolResult | null {
   if (displayName !== undefined && hasSlackBroadcast(displayName)) {
@@ -150,19 +145,38 @@ function ensureValidDeadline(seconds?: number): ToolResult | null {
     return {
       error:
         "taskDeadlineSeconds must be a whole number of seconds greater than " +
-        `zero. Omit it for the ${DEFAULT_TASK_DEADLINE_SECONDS / 60}-minute default.`
+        `zero. Omit it for the ${GATE_POLICY.defaultTaskDeadlineSeconds / 60}-minute default.`
     };
   }
   return null;
+}
+
+/** What an agent was pinned to when it was registered, if it was. */
+function pinOf(a: AgentRow): CardSigningPin | undefined {
+  return a.cardSigningJku && a.cardSigningKid
+    ? { cardSigningJku: a.cardSigningJku, cardSigningKid: a.cardSigningKid }
+    : undefined;
+}
+
+/**
+ * Why an endpoint could not be verified. One reason is a card signed by another
+ * key than the pinned one, whose remedy is a tool the model has to be told of.
+ */
+function verificationFailed(err: unknown): { error: string } {
+  const remedy =
+    err instanceof AgentCardVerificationError
+      ? ". If a registered agent's operator changed its signing key on purpose, " +
+        "agents_repin pins the new one without unregistering the agent."
+      : "";
+  return {
+    error: `Endpoint verification failed: ${(err as Error).message}${remedy}`
+  };
 }
 
 /** Resolve a write target: must exist and be a custom agent. */
 async function requireWritableAgent(
   name: string
 ): Promise<AgentRow | { error: string }> {
-  if (RESERVED_NAMES.has(name)) {
-    return { error: `"${name}" is a built-in agent and cannot be modified.` };
-  }
   const a = await getAgent(name);
   if (!a) {
     return { error: `No agent "${name}".` };
@@ -212,7 +226,7 @@ export async function agentsCreate(
   const badDeadline = ensureValidDeadline(args.taskDeadlineSeconds);
   if (badDeadline) return badDeadline;
 
-  if (RESERVED_NAMES.has(args.name))
+  if (isBuiltinName(args.name))
     return { error: `"${args.name}" is a reserved built-in agent name.` };
   if (await getAgent(args.name))
     return { error: `An agent named "${args.name}" already exists.` };
@@ -222,9 +236,7 @@ export async function agentsCreate(
   try {
     verified = await deps.verifyEndpoint(args.a2aEndpoint, args.tenantId);
   } catch (err) {
-    return {
-      error: `Endpoint verification failed: ${(err as Error).message}`
-    };
+    return verificationFailed(err);
   }
   const row = await registerAgent({
     name: args.name,
@@ -239,11 +251,9 @@ export async function agentsCreate(
     a2aEndpoint: verified.endpoint,
     tenantId: args.tenantId.trim(),
     notifyOn: args.notifyOn,
-    // Absent is not "no limit": pass the gate default explicitly so the
-    // stored row always names the budget it will actually be held to.
-    taskDeadlineSeconds:
-      args.taskDeadlineSeconds ?? DEFAULT_TASK_DEADLINE_SECONDS,
-    // Omitted, `registerAgent` writes the default, `DEFAULT_CONTEXT_SCOPE`.
+    // Omitted, core writes the gate's defaults (`GATE_POLICY`), so the stored
+    // row always names the budget the agent is held to.
+    taskDeadlineSeconds: args.taskDeadlineSeconds,
     contextScope: args.contextScope,
     cardSigningJku: verified.pin.cardSigningJku,
     cardSigningKid: verified.pin.cardSigningKid
@@ -299,30 +309,15 @@ export async function agentsUpdate(
       // With no new URL, re-resolve against the origin already registered.
       verified = await deps.verifyEndpoint(
         args.a2aEndpoint ?? target.a2aEndpoint,
-        tenantId
+        tenantId,
+        pinOf(target)
       );
     } catch (err) {
-      return {
-        error: `Endpoint verification failed: ${(err as Error).message}`
-      };
-    }
-    if (
-      target.cardSigningKid &&
-      (verified.pin.cardSigningKid !== target.cardSigningKid ||
-        verified.pin.cardSigningJku !== target.cardSigningJku)
-    ) {
-      return {
-        error:
-          `New endpoint for "${args.name}" is signed by a different key than the ` +
-          `one pinned at registration. If the agent's signing identity changed ` +
-          `intentionally, call agents_repin to pin the key the card now ` +
-          `advertises — without unregistering the agent.`
-      };
+      return verificationFailed(err);
     }
   }
-  await updateAgent(args.name, {
-    displayName:
-      args.displayName !== undefined ? args.displayName : verified?.displayName,
+  const updated = await updateAgent(args.name, {
+    displayName: args.displayName ?? verified?.displayName,
     enabled: args.enabled,
     // Only ever the endpoint re-verification resolved from the card. When
     // nothing was re-verified there is nothing to write, and writing the raw
@@ -341,11 +336,7 @@ export async function agentsUpdate(
         }
       : {})
   });
-  const updated = await getAgent(args.name);
-  return {
-    ok: true,
-    agent: updated ? await present(updated) : null
-  };
+  return { ok: true, agent: updated ? await present(updated) : null };
 }
 
 export type AgentsAllowChannelArgs = { name: string; channelId: string };
@@ -361,7 +352,7 @@ export async function agentsAllowChannel(
         "DM channels are reserved for the onboarding agent and cannot be assigned to custom agents."
     };
   }
-  if (await isAdminChannel(args.channelId)) {
+  if (isAdminChannel(args.channelId)) {
     return { error: "The admin channel cannot be assigned to custom agents." };
   }
   await attachAgentChannel({
@@ -400,8 +391,7 @@ export async function agentsRegenerateAvatar(
   });
   const result = await generateAndStoreIcon(deps, target.name, prompt);
   if ("error" in result) return result;
-  await updateAgent(args.name, { iconUrl: result.iconUrl });
-  const updated = await getAgent(args.name);
+  const updated = await updateAgent(args.name, { iconUrl: result.iconUrl });
   return {
     ok: true,
     agent: updated ? await present(updated) : null,
@@ -430,8 +420,8 @@ export type AgentsRepinArgs = { name: string };
  * The deliberate hole in Trust-On-First-Use. TOFU is what makes a validly-signed
  * token from *any other* key a rejection rather than a login, so every other path
  * treats a changed signer as an attack: `agentsUpdate` refuses outright, and
- * callback verification fails with "callback token key does not match the agent's
- * pinned signing key". But an operator who rotates their own agent's key is not
+ * core rejects its callbacks because the token "does not name the agent's pinned
+ * signing key". But an operator who rotates their own agent's key is not
  * an attacker, and without this their only recourse is deleting the agent and
  * registering it again — which drops its channel mappings and its avatar to fix
  * a single column.
@@ -449,11 +439,10 @@ export async function agentsRepin(
 
   let verified: VerifiedAgentCard;
   try {
+    // Without the pin: a card signed by another key is what this is for.
     verified = await deps.verifyEndpoint(target.a2aEndpoint, target.tenantId);
   } catch (err) {
-    return {
-      error: `Endpoint verification failed: ${(err as Error).message}`
-    };
+    return verificationFailed(err);
   }
 
   const { cardSigningJku: jku, cardSigningKid: kid } = verified.pin;
@@ -481,45 +470,6 @@ export async function agentsRepin(
 // agents_domains — the allow-list of domains for remote (custom) agents.
 // ---------------------------------------------------------------------------
 
-/**
- * Normalize a caller-supplied domain: strip any scheme/path/port, require a
- * multi-label host, and reject shared-infra roots. Shared by the add/remove
- * tools (list needs none of it).
- */
-function normalizeAgentDomain(
-  raw: string
-): { domain: string } | { error: string } {
-  const rawDomain = raw.trim().toLowerCase();
-
-  // Strip any scheme/path/port the caller may have included.
-  let domain: string;
-  try {
-    domain = rawDomain.includes("://")
-      ? new URL(rawDomain).hostname
-      : new URL(`https://${rawDomain}`).hostname;
-  } catch {
-    return { error: `'${raw}' is not a valid domain.` };
-  }
-
-  if (!domain || !domain.includes(".")) {
-    return {
-      error: `'${raw}' must be a multi-label domain (e.g. 'agents.example.com').`
-    };
-  }
-
-  if (SHARED_INFRA_ROOTS.has(domain)) {
-    return {
-      error:
-        `'${domain}' is a shared infrastructure root domain — any third-party ` +
-        `can deploy under it and forge agent identities in A2A key verification. ` +
-        `Add a specific account-level subdomain you control instead ` +
-        `(e.g. 'myorg.${domain}').`
-    };
-  }
-
-  return { domain };
-}
-
 export async function agentsDomainsList(): Promise<ToolResult> {
   return {
     approvedDomains: await getAllowedRemoteAgentDomains(),
@@ -532,47 +482,24 @@ export async function agentsDomainsList(): Promise<ToolResult> {
 export async function agentsDomainsAdd(args: {
   domain: string;
 }): Promise<ToolResult> {
-  const normalized = normalizeAgentDomain(args.domain);
-  if ("error" in normalized) return normalized;
-  const { domain } = normalized;
-
-  const current = await getAllowedRemoteAgentDomains();
-  if (current.includes(domain)) {
+  try {
     return {
       ok: true,
-      approvedDomains: current,
-      note: `'${domain}' was already approved.`
+      approvedDomains: await approveAgentDomain(args.domain),
+      note:
+        "Every approved domain covers all its subdomains. " +
+        "Only add domains your organization fully controls."
     };
+  } catch (err) {
+    if (err instanceof InvalidEndpointError) return { error: err.message };
+    throw err;
   }
-  const updated = [...current, domain];
-  await setAllowedRemoteAgentDomains(updated);
-  return {
-    ok: true,
-    approvedDomains: updated,
-    note:
-      `'${domain}' and all its subdomains are now approved for remote agents. ` +
-      `Only add domains your organization fully controls.`
-  };
 }
 
 export async function agentsDomainsRemove(args: {
   domain: string;
 }): Promise<ToolResult> {
-  const normalized = normalizeAgentDomain(args.domain);
-  if ("error" in normalized) return normalized;
-  const { domain } = normalized;
-
-  const current = await getAllowedRemoteAgentDomains();
-  if (!current.includes(domain)) {
-    return {
-      ok: true,
-      approvedDomains: current,
-      note: `'${domain}' was not in the approved list.`
-    };
-  }
-  const updated = current.filter((d) => d !== domain);
-  await setAllowedRemoteAgentDomains(updated);
-  return { ok: true, approvedDomains: updated };
+  return { ok: true, approvedDomains: await withdrawAgentDomain(args.domain) };
 }
 
 // ---------------------------------------------------------------------------
@@ -582,8 +509,7 @@ export async function agentsDomainsRemove(args: {
 /**
  * Generate an avatar image and persist it in the avatar store under `name`,
  * returning its public gate URL (`/icons/{name}/{key}.jpg`, served by that
- * store).
- * Guards the image seams and the public-URL precondition. Shared by the admin's own
+ * store). Shared by the admin's own
  * avatar (`name === "admin"`) and custom-agent avatars (`name === agent name`).
  */
 async function generateAndStoreIcon(
@@ -593,14 +519,6 @@ async function generateAndStoreIcon(
 ): Promise<{ iconUrl: string } | { error: string }> {
   if (!deps.generateImage || !deps.storeIcon)
     return { error: "Avatar generation is not available in this environment." };
-
-  const publicUrl = await getPublicUrl();
-  if (!publicUrl)
-    return {
-      error:
-        "The gate's public URL isn't known yet (it's discovered after the " +
-        "first Slack event). Try again shortly."
-    };
 
   let stored: { key: string; contentType: string };
   try {
@@ -613,7 +531,7 @@ async function generateAndStoreIcon(
   if (stored.contentType !== "image/jpeg")
     throw new Error(`Unexpected avatar content type: ${stored.contentType}`);
   return {
-    iconUrl: `${publicUrl}/icons/${name}/${stored.key}.jpg`
+    iconUrl: `${env.PUBLIC_ORIGIN}/icons/${name}/${stored.key}.jpg`
   };
 }
 
@@ -630,7 +548,7 @@ export async function selfSetAvatar(
   const prompt = buildAvatarPrompt({ instructions: args.instructions });
   const result = await generateAndStoreIcon(deps, "admin", prompt);
   if ("error" in result) return result;
-  await setAdminIconUrl(result.iconUrl);
+  await updateAgent("admin", { iconUrl: result.iconUrl });
   return {
     ok: true,
     iconUrl: result.iconUrl,
@@ -646,12 +564,14 @@ export async function selfSetDisplayName(
   const rejected = ensureNoBroadcastName(args.displayName);
   if (rejected) return rejected;
 
-  const displayName = sanitizeDisplayName(args.displayName);
-  if (!displayName) return { error: "Display name cannot be empty." };
-  await setAdminDisplayName(displayName);
+  // Judged as it will be stored: core stores a name that sanitizes to nothing as
+  // none at all, which would clear the current one and report success.
+  if (!sanitizeSlackText(args.displayName).trim())
+    return { error: "Display name cannot be empty." };
+  const admin = await updateAgent("admin", { displayName: args.displayName });
   return {
     ok: true,
-    displayName,
+    displayName: admin && shownName(admin),
     note: "Display name updated — it appears on the admin agent's next reply."
   };
 }
@@ -848,9 +768,9 @@ export function buildAdminTools(deps: AdminToolDeps): ToolSet {
     agents_repin: tool({
       description:
         "Re-read a custom agent's AgentCard and pin the signing key it now " +
-        "advertises. Use when an agent's callbacks fail with \"callback token " +
-        "key does not match the agent's pinned signing key\" because its " +
-        "operator rotated the key. Nothing but the pin changes — the endpoint, " +
+        "advertises. Use when an agent's replies are not delivered because its " +
+        'token "does not name the agent\'s pinned signing key": its operator ' +
+        "rotated the key. Nothing but the pin changes — the endpoint, " +
         "tenant, channels and avatar are untouched.",
       inputSchema: z.object({ name: z.string() }),
       execute: (args) => agentsRepin(deps, args)

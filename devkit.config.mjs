@@ -7,7 +7,7 @@
  */
 export default {
   references: {
-    scan: ["src", "test", "scripts"],
+    scan: ["src", "test"],
 
     // Every root file here that carries prose, the configuration and the
     // environment sample among them: both explain themselves in comments that
