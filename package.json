@@ -21,7 +21,7 @@
   },
   "scripts": {
     "dev": "wrangler dev",
-    "keygen": "da-keys",
+    "keygen": "devkit-keygen",
     "cf": "node .agents/skills/cloudflare-inspect/scripts/cf.mjs",
     "types": "wrangler types",
     "types:check": "wrangler types --check",
@@ -55,7 +55,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.11.1",
-    "@dynamicagents/devkit": "^0.1.1",
+    "@dynamicagents/devkit": "^0.1.2",
     "@types/node": "^26.6.11",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.16.0",

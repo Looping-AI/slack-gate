@@ -74,7 +74,7 @@ DISABLE_TELEMETRY=1 npx skills update -p -y    # refresh the copies and skills-l
 | `npx wrangler deploy` | Deploy to Cloudflare                                                                         |
 | `npm run types`       | Generate TypeScript types (runtime + Env)                                                    |
 | `npm run check`       | Format, lint, typecheck, verify types and the paths comments name, audit test storage resets |
-| `npm run keygen`      | Print a new Ed25519 signing key (core's `da-keys`)                                           |
+| `npm run keygen`      | Print a new Ed25519 signing key (devkit's `devkit-keygen`)                                   |
 
 ## Debugging production (`npm run cf`)
 
