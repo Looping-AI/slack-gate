@@ -108,7 +108,7 @@ describe("isBuiltinIdentity", () => {
   });
 
   it("refuses the key the card verifier signs with", () => {
-    // `endpointVerifier` mints `admin:registration` to read a candidate agent's
+    // Core's `verifyAgent` mints `admin:registration` to read a candidate agent's
     // card. It is deliberately not the admin's key, so even if such a token were
     // somehow aimed at this gate's own tenants it would stop here.
     expect(

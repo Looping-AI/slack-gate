@@ -23,8 +23,13 @@ function iconIndexKey(name: string): string {
 /** Avatars are immutable per content-hash key; cache for a year (new image = new URL). */
 const ICON_CACHE_CONTROL =
   "public, max-age=31536000, s-maxage=31536000, immutable";
-/** Forwarded path `/icons/{name}/{key}.{ext}` — capture name + key. */
-const ICON_PATH = /^\/icons\/([a-z0-9_-]+)\/([^/]+?)(?:\.\w+)?$/;
+/** `/icons/{name}/{key}.{ext}`, where the key is {@link AvatarStore.putIcon}'s hash. */
+const ICON_PATH = /^\/icons\/([a-z0-9_-]+)\/([a-f0-9]{16})\.[a-z0-9]+$/;
+
+/** Whether a path is an avatar's, in that exact shape and no other. */
+export function isIconPath(pathname: string): boolean {
+  return ICON_PATH.test(pathname);
+}
 
 /**
  * The avatars the admin agent generates, in one instance ({@link AVATAR_STORE}),
@@ -32,9 +37,7 @@ const ICON_PATH = /^\/icons\/([a-z0-9_-]+)\/([^/]+?)(?:\.\w+)?$/;
  *
  * This is the class the admin agent used to be, renamed by a wrangler migration
  * so its storage came along. Keep the instance name and the key layout as they
- * are: changing either orphans every avatar URL recorded in D1 — as collapsing
- * the per-workspace instances into this one did, which is why the release that
- * did it also cleared those URLs.
+ * are: changing either orphans every avatar URL the registry holds.
  */
 export class AvatarStore extends DurableObject<Env> {
   /**

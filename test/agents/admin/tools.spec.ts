@@ -16,17 +16,12 @@ import {
   buildAdminTools,
   type AdminToolDeps
 } from "@/agents/admin/tools";
-import { getAgent } from "@/db/models/agents";
-import { DEFAULT_TASK_DEADLINE_SECONDS } from "@/config";
+import { env } from "cloudflare:workers";
 import {
-  setAdminChannelId,
-  setPublicUrl,
-  getAdminIconUrl,
-  getAdminDisplayName
-} from "@/db/models/app-configs";
-import { useStorageReset } from "../../helpers/storage";
-
-useStorageReset();
+  AgentCardVerificationError,
+  getAgent
+} from "@dynamicagents/gates-core/agents";
+import { GATE_POLICY } from "@/config";
 
 function deps(): AdminToolDeps {
   return {
@@ -87,6 +82,13 @@ describe("admin tools — agents_create / agents_read", () => {
       "onboarding",
       "tool-agent-a"
     ]);
+    // The registry holds no name for a built-in until it is given one, so it is
+    // shown under the one the gate declares.
+    expect(listed.agents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "admin", displayName: "Agents Admin" })
+      ])
+    );
   });
 
   it("refuses reserved/built-in names and duplicates", async () => {
@@ -190,11 +192,10 @@ describe("admin tools — agents_create / agents_read", () => {
       tenantId: "main",
       notifyOn: "mention"
     });
-    await setAdminChannelId("C_ADMIN_CH");
     expect(
       await agentsAllowChannel({
         name: "admin-guard-agent",
-        channelId: "C_ADMIN_CH"
+        channelId: env.ADMIN_CHANNEL_ID
       })
     ).toHaveProperty("error");
   });
@@ -217,11 +218,11 @@ describe("admin tools — per-agent task deadline", () => {
     });
 
     expect((await getAgent("dl-default-agent"))?.taskDeadlineSeconds).toBe(
-      DEFAULT_TASK_DEADLINE_SECONDS
+      GATE_POLICY.defaultTaskDeadlineSeconds
     );
     // A number the model can read, never null — there is no "no limit".
     expect(readDeadline(await agentsRead({ name: "dl-default-agent" }))).toBe(
-      DEFAULT_TASK_DEADLINE_SECONDS
+      GATE_POLICY.defaultTaskDeadlineSeconds
     );
   });
 
@@ -250,10 +251,10 @@ describe("admin tools — per-agent task deadline", () => {
     // There is no "clear"; back to the default means naming the default.
     await agentsUpdate(d, {
       name: "dl-set-agent",
-      taskDeadlineSeconds: DEFAULT_TASK_DEADLINE_SECONDS
+      taskDeadlineSeconds: GATE_POLICY.defaultTaskDeadlineSeconds
     });
     expect((await getAgent("dl-set-agent"))?.taskDeadlineSeconds).toBe(
-      DEFAULT_TASK_DEADLINE_SECONDS
+      GATE_POLICY.defaultTaskDeadlineSeconds
     );
   });
 
@@ -303,13 +304,13 @@ describe("admin tools — per-agent task deadline", () => {
 
   it("refuses a built-in agent, and an agent that is not registered", async () => {
     const d = deps();
-    // Built-ins keep the backfilled hour for good — `requireWritableAgent` is
+    // Built-ins keep the gate's hour for good — `requireWritableAgent` is
     // what makes a changed deadline a remote-agent-only affair.
     expect(
       await agentsUpdate(d, { name: "admin", taskDeadlineSeconds: 60 })
     ).toHaveProperty("error");
     expect((await getAgent("admin"))?.taskDeadlineSeconds).toBe(
-      DEFAULT_TASK_DEADLINE_SECONDS
+      GATE_POLICY.defaultTaskDeadlineSeconds
     );
 
     expect(
@@ -442,6 +443,12 @@ describe("admin tools — agents_delete and agents_repin", () => {
   it("agents_repin pins the key the card now advertises", async () => {
     await registerCustom(deps(), "repin-new");
     const d = depsWithKid("rotated-kid");
+    const verify = d.verifyEndpoint;
+    d.verifyEndpoint = (url, tenant, pinned) => {
+      // Given the old pin, core would refuse the very card this is to read.
+      expect(pinned).toBeUndefined();
+      return verify(url, tenant);
+    };
 
     const res = await agentsRepin(d, { name: "repin-new" });
 
@@ -555,22 +562,26 @@ describe("admin tools — card-signing verification + pin (TOFU)", () => {
       notifyOn: "mention"
     });
 
-    // A new endpoint that verifies — but with a DIFFERENT pinned identity.
-    const repointed = depsWith(async (url) => ({
-      pin: {
-        cardSigningJku: "https://b.example.com/.well-known/jwks.json",
-        cardSigningKid: "key-B"
-      },
-      displayName: "Agent B",
-      endpoint: url
-    }));
+    // Core's verifier refuses another key than the pinned one, so what this side
+    // owes it is the pin, and what it owes the model is the remedy.
+    let pinned: unknown;
+    const repointed = depsWith(async (_url, _tenant, pin) => {
+      pinned = pin;
+      throw new AgentCardVerificationError(
+        "the card is signed by a different key"
+      );
+    });
     const res = await agentsUpdate(repointed, {
       name: "tofu-agent",
       a2aEndpoint: "https://b.example.com/a2a",
       tenantId: "main"
     });
-    expect(res).toHaveProperty("error");
+    expect(pinned).toEqual({
+      cardSigningJku: "https://a.example.com/.well-known/jwks.json",
+      cardSigningKid: "key-A"
+    });
     expect((res as { error: string }).error).toContain("different key");
+    expect((res as { error: string }).error).toContain("agents_repin");
 
     // The original pin and endpoint are unchanged.
     const row = await getAgent("tofu-agent");
@@ -716,13 +727,12 @@ describe("admin tools — derive displayName from card (iconUrl is never card-so
         contentType: "image/jpeg"
       })
     };
-    await setPublicUrl("https://gw.example.com");
     await agentsRegenerateAvatar(withSeams, {
       name: "rederive-agent"
     });
     const generated = (await getAgent("rederive-agent"))?.iconUrl;
     expect(generated).toBe(
-      "https://gw.example.com/icons/rederive-agent/deadbeefdeadbeef.jpg"
+      "https://gate.test/icons/rederive-agent/deadbeefdeadbeef.jpg"
     );
 
     await agentsUpdate(d, {
@@ -897,7 +907,6 @@ function avatarDeps(overrides: Partial<AdminToolDeps> = {}): AdminToolDeps {
 
 describe("admin tools — self_set_avatar", () => {
   it("generates, stores under the 'admin' name, and records the avatar URL", async () => {
-    await setPublicUrl("https://gw.example.com");
     const prompts: string[] = [];
     const names: string[] = [];
     const d = avatarDeps({
@@ -916,21 +925,15 @@ describe("admin tools — self_set_avatar", () => {
     })) as { ok?: boolean; iconUrl?: string };
     expect(res.ok).toBe(true);
     expect(res.iconUrl).toBe(
-      "https://gw.example.com/icons/admin/abc123def4567890.jpg"
+      "https://gate.test/icons/admin/abc123def4567890.jpg"
     );
     expect(prompts[0]).toContain("admin assistant");
     expect(prompts[0]).toContain("blue robot");
     expect(names).toEqual(["admin"]);
-    expect(await getAdminIconUrl()).toBe(res.iconUrl);
-  });
-
-  it("errors when the gate public URL isn't known yet", async () => {
-    const d = avatarDeps();
-    expect(await selfSetAvatar(d, {})).toHaveProperty("error");
+    expect((await getAgent("admin"))?.iconUrl).toBe(res.iconUrl);
   });
 
   it("errors when the image seams are absent", async () => {
-    await setPublicUrl("https://gw.example.com");
     const d = deps(); // no generateImage/storeIcon
     const res = (await selfSetAvatar(d, {})) as {
       error?: string;
@@ -939,7 +942,6 @@ describe("admin tools — self_set_avatar", () => {
   });
 
   it("surfaces a friendly error when generation throws", async () => {
-    await setPublicUrl("https://gw.example.com");
     const d = avatarDeps({
       generateImage: async () => {
         throw new Error("model overloaded");
@@ -959,7 +961,7 @@ describe("admin tools — self_set_display_name", () => {
     })) as { ok?: boolean; displayName?: string };
     expect(res.ok).toBe(true);
     expect(res.displayName).toBe("Ops Bot");
-    expect(await getAdminDisplayName()).toBe("Ops Bot");
+    expect((await getAgent("admin"))?.displayName).toBe("Ops Bot");
   });
 
   it("rejects an empty display name", async () => {
@@ -974,7 +976,7 @@ describe("admin tools — self_set_display_name", () => {
         error?: string;
       };
       expect(res.error).toContain("channel-wide mention");
-      expect(await getAdminDisplayName()).toBeNull();
+      expect((await getAgent("admin"))?.displayName).toBeNull();
     }
   });
 });
@@ -1007,7 +1009,6 @@ describe("admin tools — agents_regenerate_avatar", () => {
   }
 
   it("generates an avatar and sets the custom agent's iconUrl", async () => {
-    await setPublicUrl("https://gw.example.com");
     const prompts: string[] = [];
     const names: string[] = [];
     const d = avatarDeps({
@@ -1027,8 +1028,7 @@ describe("admin tools — agents_regenerate_avatar", () => {
       instructions: "teal owl"
     })) as { ok?: boolean; agent?: { iconUrl?: string } };
     expect(res.ok).toBe(true);
-    const expected =
-      "https://gw.example.com/icons/paint-agent/abc123def4567890.jpg";
+    const expected = "https://gate.test/icons/paint-agent/abc123def4567890.jpg";
     expect(res.agent?.iconUrl).toBe(expected);
     expect((await getAgent("paint-agent"))?.iconUrl).toBe(expected);
     // Prompt anchors on the agent's display name, not the "admin assistant";
@@ -1040,7 +1040,6 @@ describe("admin tools — agents_regenerate_avatar", () => {
   });
 
   it("rejects a built-in / reserved agent", async () => {
-    await setPublicUrl("https://gw.example.com");
     const d = avatarDeps();
     expect(await agentsRegenerateAvatar(d, { name: "admin" })).toHaveProperty(
       "error"
@@ -1048,7 +1047,6 @@ describe("admin tools — agents_regenerate_avatar", () => {
   });
 
   it("rejects an agent that is not registered", async () => {
-    await setPublicUrl("https://gw.example.com");
     const d = avatarDeps();
     expect(
       await agentsRegenerateAvatar(d, {
@@ -1058,22 +1056,11 @@ describe("admin tools — agents_regenerate_avatar", () => {
   });
 
   it("errors when the image seams are absent", async () => {
-    await setPublicUrl("https://gw.example.com");
     const d = deps();
     await registerAgentFor("noseam-agent", d);
     const res = (await agentsRegenerateAvatar(d, {
       name: "noseam-agent"
     })) as { error?: string };
     expect(res.error).toContain("not available");
-  });
-
-  it("errors when the gate public URL isn't known yet", async () => {
-    const d = avatarDeps();
-    await registerAgentFor("nourl-agent", d);
-    expect(
-      await agentsRegenerateAvatar(d, {
-        name: "nourl-agent"
-      })
-    ).toHaveProperty("error");
   });
 });

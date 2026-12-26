@@ -8,15 +8,17 @@
   "main": "src/server.ts",
   "compatibility_date": "2026-12-07",
   "compatibility_flags": ["nodejs_compat"],
-  // The public origin. This is not just where Slack posts: the first
-  // signature-verified request pins it as `public_url` in D1, which becomes the
-  // JWT `iss` and the `jku` that remote agents fetch our JWKS from. Declared
-  // here rather than in the dashboard so the binding moves with the code.
+  // The public address: where Slack posts, and the host of `PUBLIC_ORIGIN` below.
+  // Declared here rather than in the dashboard so the binding moves with the code.
   "routes": [{ "pattern": "slack.loopingai.org", "custom_domain": true }],
   "ai": {
     "binding": "AI",
     "remote": true
   },
+  // `GateRegistry` holds everything the gate knows: its agents, their channels,
+  // tasks and prompts. gates-core reaches it, and its two workflows below, by
+  // these binding names.
+  //
   // The built-in agents are `@dynamicagents/agents-core` tenants: per tenant, a
   // task host (the A2A task) and an identity (its step agent), each binding
   // named after its class because core reaches them by name: the host's
@@ -26,6 +28,7 @@
   // lives under its bound parent.
   "durable_objects": {
     "bindings": [
+      { "class_name": "GateRegistry", "name": "GATE_REGISTRY" },
       { "class_name": "AdminHost", "name": "AdminHost" },
       { "class_name": "AdminIdentity", "name": "AdminIdentity" },
       { "class_name": "OnboardingHost", "name": "OnboardingHost" },
@@ -53,7 +56,7 @@
     {
       // The old admin agent's storage holds every generated avatar under
       // `admin:{wsId}`; renaming keeps those bytes behind the `iconUrl`s
-      // already stored in D1.
+      // already stored.
       "tag": "v3",
       "renamed_classes": [{ "from": "AdminAgent", "to": "AvatarStore" }]
     },
@@ -91,8 +94,15 @@
       // A deploy after v7's, which moved the name `ARTIFACTS` off this class.
       "tag": "v8",
       "deleted_classes": ["Artifacts"]
+    },
+    {
+      // gates-core's registry, which copies this gate's D1 once, when it first
+      // starts (`src/import-d1.ts`).
+      "tag": "v9",
+      "new_sqlite_classes": ["GateRegistry"]
     }
   ],
+  // Read once more, by that copy, and by nothing else. The next release drops it.
   "d1_databases": [
     {
       "binding": "DB",
@@ -102,8 +112,8 @@
     }
   ],
   "triggers": {
-    // Nightly reconciliation + maintenance at midnight UTC.
-    "crons": ["0 0 * * *"]
+    // Hourly: the names of the workspace's people and channels, from Slack.
+    "crons": ["0 * * * *"]
   },
   "workflows": [
     {
@@ -112,29 +122,14 @@
       "class_name": "MessageWorkflow"
     },
     {
-      "name": "lifecycle-workflow",
-      "binding": "LIFECYCLE_WORKFLOW",
-      "class_name": "LifecycleWorkflow"
-    },
-    {
       "name": "reconcile-workflow",
       "binding": "RECONCILE_WORKFLOW",
       "class_name": "ReconcileWorkflow"
     },
     {
-      "name": "reaction-workflow",
-      "binding": "REACTION_WORKFLOW",
-      "class_name": "ReactionWorkflow"
-    },
-    {
       "name": "cancel-workflow",
       "binding": "CANCEL_WORKFLOW",
       "class_name": "CancelWorkflow"
-    },
-    {
-      "name": "maintenance-workflow",
-      "binding": "MAINTENANCE_WORKFLOW",
-      "class_name": "MaintenanceWorkflow"
     },
     // Every built-in tenant runs its tasks on core's one-step workflow. Which
     // identity a task runs on travels in its params, so the tenants share
@@ -146,30 +141,26 @@
     }
   ],
   "vars": {
-    // Core's gate allowlist for the built-in tenants: they accept tokens
-    // from this gate and no other. Must equal the origin of `routes`
-    // above, which is what `public_url` pins as the JWT issuer.
-    //
-    // Renamed from `GATEKEEPER_ORIGINS` with core 0.23.0, which reads this
-    // name. Safe to rename in one step because it is a `var`, not a secret:
-    // its value lives here and ships with the deploy, so the old name is
-    // gone and the new one present in the same version. `src/agents/worker.ts`
-    // names it again in core's `secrets` hook, which is where this binding is
-    // mapped for the mount.
+    // The gate's address, exactly as every remote agent was given it: the `iss`
+    // of each token and the host of the keys that verify it. Changing it is a move,
+    // which every agent has to be told of.
+    "PUBLIC_ORIGIN": "https://slack.loopingai.org",
+    // The one Slack workspace this gate serves.
+    "SLACK_TEAM_ID": "T0ADR0P92G2",
+    // #da-agents-admin. Whoever can post there administers the agents. By id, so a
+    // rename in Slack changes nothing.
+    "ADMIN_CHANNEL_ID": "C0ALD9F6674",
+    // The gates the built-in tenants take tokens from: this one and no other, so
+    // it must equal `PUBLIC_ORIGIN`, or they refuse every message.
     "GATE_ORIGINS": "https://slack.loopingai.org"
   },
   "secrets": {
     "required": [
       "SLACK_BOT_TOKEN",
       "SLACK_SIGNING_SECRET",
-      // The one name the gate rename did not reach, and the only one left.
-      // It is slack-gate's own, not core's, so upstream's clean break did not
-      // touch it — and Cloudflare secrets are write-only, so renaming the
-      // binding cannot carry the stored key over. It would mean minting a new
-      // one, which rotates the gate's signing identity and breaks every remote
-      // agent still holding the cached JWKS. That is a deliberate rotation with
-      // its own rollout, not part of a terminology rename.
-      "GATEKEEPER_JWT_PRIVATE_KEY",
+      // The gate's Ed25519 private JWK, which signs every token it sends an
+      // agent. A new key needs a new `kid`: agents cache the public half.
+      "GATE_JWT_PRIVATE_KEY",
       // The built-in tenants' own Ed25519 key (`npm run keygen`): signs their
       // card and every push callback. Separate from the gate's token
       // key so no one key signs two kinds of token.

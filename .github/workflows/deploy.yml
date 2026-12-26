@@ -95,7 +95,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SHA: ${{ github.event.workflow_run.head_sha }}
 
-      # Served straight from GATEKEEPER_JWT_PRIVATE_KEY with no D1 read, so a
+      # Served straight from GATE_JWT_PRIVATE_KEY, with no registry read, so a
       # 200 shows the Worker is up on its domain and holds its signing key. It
       # cannot tell the new version from the old, which answers the same way,
       # so a pass says the domain still serves, not that the new version did.

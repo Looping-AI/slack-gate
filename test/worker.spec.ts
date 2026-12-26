@@ -10,9 +10,6 @@ import {
   AGENTS_RPC_PATH,
   builtinPublicJwk
 } from "@/agents/worker";
-import { useStorageReset } from "./helpers/storage";
-
-useStorageReset();
 
 describe("Worker routing", () => {
   it("returns 404 for GET /", async () => {
@@ -33,9 +30,9 @@ describe("Worker routing", () => {
     expect(res.status).toBe(404);
   });
 
-  it("routes POST /slack/events to the Slack webhook handler", async () => {
+  it("routes POST /slack/events to the Slack adapter", async () => {
     // A missing-signature request reaching the handler proves routing works;
-    // the full ingress pipeline is tested in slack-webhook-handler.spec.ts.
+    // what the adapter then does with an event is gates-adapters' to test.
     const ctx = createExecutionContext();
     const res = await worker.fetch(
       new Request("http://localhost/slack/events", {
@@ -91,9 +88,8 @@ describe("Worker routing", () => {
     "/icons/admin/deadbeefdeadbeef.jpg/extra",
     "/icons/admin/nothex.jpg",
     "/icons/admin/deadbeefdeadbeef",
-    // The shape before the workspace segment went away. Every URL of this form
-    // is already recorded in D1 and cached by Slack, so it has to 404 rather
-    // than resolve to something else — migration 0024 clears the stored ones.
+    // The shape before the workspace segment went away. Slack has URLs of this
+    // form cached, so it has to 404 rather than resolve to something else.
     "/icons/0/admin/deadbeefdeadbeef.jpg",
     "/icons/1/analytics/deadbeefdeadbeef.jpg"
   ])("returns 404 without forwarding non-avatar path %s", async (path) => {

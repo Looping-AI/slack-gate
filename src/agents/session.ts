@@ -15,7 +15,7 @@ import { agentModel, transientChatError, withChatReasoning } from "./model";
  * `definition_read` stays, so a built-in can say what it works by.
  *
  * Core exports none of these names, so they are spelled here, and
- * `test/workflows/message.spec.ts` asserts which `definition_*` tools a
+ * `test/builtins.spec.ts` asserts which `definition_*` tools a
  * built-in's model is offered: a tool core adds or renames shows up there.
  */
 const WITHHELD_DEFINITION_TOOLS: ReadonlySet<string> = new Set([

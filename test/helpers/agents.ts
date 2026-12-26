@@ -30,8 +30,7 @@ export {
 const ARTIFACTS_SIMULATOR_HOST = "127.0.0.1";
 
 /**
- * Stub global fetch: a request to `origin` — the gate's own `public_url`
- * in the spec — goes to this Worker, one to the Artifacts simulator goes
+ * Stub global fetch: a request to `origin` — the gate's own address — goes to this Worker, one to the Artifacts simulator goes
  * through, and anything else is a Slack Web API call, answered by
  * `slack(method, body)` the way `stubSlack` answers it. Call
  * `vi.unstubAllGlobals()` in `afterEach` to restore.
