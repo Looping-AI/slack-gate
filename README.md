@@ -83,19 +83,20 @@ cp .env.example .env
 ### 6. Generate gate identity key
 
 ```bash
-npm run keygen
+npm run keygen -- --kid gw-1
 ```
 
-This prints a private JWK and ready-to-paste commands for both routes.
-Set the printed key as `GATEKEEPER_JWT_PRIVATE_KEY` in `.env` for local dev, and
-deploy it with `wrangler deploy --secrets-file .env` or `wrangler secret put`.
+This prints a private JWK under the name `A2A_SIGNING_KEY`, which is the other key
+below. Set this one as `GATEKEEPER_JWT_PRIVATE_KEY` instead: in `.env` for local
+dev, and with `wrangler deploy --secrets-file .env` or `wrangler secret put` to
+deploy it.
 
 The built-in agents (admin and onboarding) are
 [`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core) agents running in
 this Worker, and they sign their own replies with a second key:
 
 ```bash
-npx da-keys --kid builtin-1
+npm run keygen -- --kid builtin-1
 ```
 
 Set the printed key as `A2A_SIGNING_KEY` the same way. Keep the two keys

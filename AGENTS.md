@@ -33,6 +33,10 @@ are not the same check and must not be made to look like one.
 Verify with `npm run check`, not `npm test`: Vitest transpiles specs without
 typechecking them, so a type error passes a green suite.
 
+It fails on a comment that names a path this repository does not have
+(`verify:references`, from `@dynamicagents/devkit`). Fix the comment; list the path in
+`devkit.config.mjs` only when it really belongs to another repository.
+
 ## Skills
 
 Skills live in `.agents/skills/`, and `.claude/skills/` holds a relative link to each,
@@ -64,12 +68,13 @@ DISABLE_TELEMETRY=1 npx skills update -p -y    # refresh the copies and skills-l
 
 ## Commands
 
-| Command               | Purpose                                                           |
-| --------------------- | ----------------------------------------------------------------- |
-| `npx wrangler dev`    | Local development                                                 |
-| `npx wrangler deploy` | Deploy to Cloudflare                                              |
-| `npm run types`       | Generate TypeScript types (runtime + Env)                         |
-| `npm run check`       | Format, lint, typecheck, verify types + audit test storage resets |
+| Command               | Purpose                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `npx wrangler dev`    | Local development                                                                            |
+| `npx wrangler deploy` | Deploy to Cloudflare                                                                         |
+| `npm run types`       | Generate TypeScript types (runtime + Env)                                                    |
+| `npm run check`       | Format, lint, typecheck, verify types and the paths comments name, audit test storage resets |
+| `npm run keygen`      | Print a new Ed25519 signing key (core's `da-keys`)                                           |
 
 ## Debugging production (`npm run cf`)
 

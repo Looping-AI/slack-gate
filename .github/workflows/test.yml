@@ -4,9 +4,10 @@ on:
   push:
     branches:
       - main
+  # Every pull request, whatever it targets. A stacked one targets its parent
+  # rather than `main`, and a `branches: [main]` filter would leave it with no
+  # checks, even after its parent merges and GitHub retargets it.
   pull_request:
-    branches:
-      - main
 
 jobs:
   test:
@@ -19,9 +20,13 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: npm
 
-      - run: npm install
+      # From the committed lockfile, as the deploy installs.
+      - run: npm ci
       - run: npm run check
-      - run: npm run test
+      - run: npm test
+
+      # The whole Worker builds and every binding resolves.
+      - run: npx wrangler deploy --dry-run --outdir dist
