@@ -4,8 +4,6 @@ migrations/
 
 # Agent config, written by tools or linked in. A checkout without symlinks
 # writes each link as a file holding its target, which --check would fail.
-# AGENTS.md, which CLAUDE.md points at, is still checked.
-CLAUDE.md
 .claude/
 
 # Skills installed by `npx skills` (see skills-lock.json). They keep their
