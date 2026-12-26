@@ -170,7 +170,7 @@
       // agent still holding the cached JWKS. That is a deliberate rotation with
       // its own rollout, not part of a terminology rename.
       "GATEKEEPER_JWT_PRIVATE_KEY",
-      // The built-in tenants' own Ed25519 key (`npx da-keys`): signs their
+      // The built-in tenants' own Ed25519 key (`npm run keygen`): signs their
       // card and every push callback. Separate from the gate's token
       // key so no one key signs two kinds of token.
       "A2A_SIGNING_KEY"
