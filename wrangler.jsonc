@@ -105,19 +105,23 @@
     // Hourly: the names of the workspace's people and channels, from Slack.
     "crons": ["0 * * * *"]
   },
+  // **Named for this Worker**, because a workflow's name is unique across the
+  // account, which other gates and agents share. Keep these names: a renamed
+  // workflow is a new one that starts empty, and what runs under the old name
+  // is out of its binding's reach.
   "workflows": [
     {
-      "name": "message-workflow",
+      "name": "slack-gate-message-workflow",
       "binding": "MESSAGE_WORKFLOW",
       "class_name": "MessageWorkflow"
     },
     {
-      "name": "reconcile-workflow",
+      "name": "slack-gate-reconcile-workflow",
       "binding": "RECONCILE_WORKFLOW",
       "class_name": "ReconcileWorkflow"
     },
     {
-      "name": "cancel-workflow",
+      "name": "slack-gate-cancel-workflow",
       "binding": "CANCEL_WORKFLOW",
       "class_name": "CancelWorkflow"
     },
@@ -125,7 +129,7 @@
     // identity a task runs on travels in its params, so the tenants share
     // this one binding.
     {
-      "name": "one-step-workflow",
+      "name": "slack-gate-one-step-workflow",
       "binding": "ONE_STEP_WORKFLOW",
       "class_name": "OneStepWorkflow"
     }
