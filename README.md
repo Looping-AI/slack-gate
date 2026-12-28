@@ -2,7 +2,7 @@
 
 > Looping AI's Slack gate, running at `slack.loopingai.org`: it receives Slack messages, routes them to the right AI agent over A2A, and loops the replies back.
 
-This is Looping AI's own deployment, not a template. To build gates, leaders and agents of your own on the same framework, start at `npm create dynamicagents`. It is one [Cloudflare Worker](https://developers.cloudflare.com/workers/), named `slack-gate`, that installs [`@dynamicagents/gates-core`](https://github.com/dynamicagents/gates-core) with the Slack adapter from [`@dynamicagents/gates-adapters`](https://github.com/dynamicagents/gates-adapters), and hosts two built-in agents: one that administers the agent registry, and one that welcomes people over direct message.
+This is Looping AI's own deployment, not a template. To build gates, leaders and agents of your own on the same framework, start at `npm create dynamicagents`. It is one [Cloudflare Worker](https://developers.cloudflare.com/workers/), named `slack-gate`, that installs [`@dynamicagents/gates-core`](https://github.com/dynamicagents/gates-core) with the Slack adapter from [`@dynamicagents/gates-adapters`](https://github.com/dynamicagents/gates-adapters), and hosts the two built-in agents of [`@dynamicagents/gates-builtins`](https://github.com/dynamicagents/gates-builtins): one that administers the agent registry, and one that welcomes people over direct message.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for what this repository adds to those packages.
 
@@ -19,7 +19,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for what this repository adds to those pa
 - A Slack workspace where you can install apps
 
 > **The built-in agents' model is an AI Gateway catalog slug, not a Workers AI model.**
-> `CHAT_MODEL` in [`src/config.ts`](src/config.ts) is `openai/gpt-6-luna`. With no OpenAI
+> `BUILTINS` in [`src/config.ts`](src/config.ts) puts both on `openai/gpt-6-luna`. With no OpenAI
 > key stored on the gateway, AI Gateway serves it through
 > [Unified Billing](https://developers.cloudflare.com/ai-gateway/features/unified-billing/)
 > and deducts the account's prepaid credits; a paid Workers plan does nothing for it. So the
@@ -27,6 +27,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for what this repository adds to those pa
 > stored for OpenAI, or every call is refused with `400` (error `2044`). **Authenticated
 > Gateway** can stay on: calls through the `AI` binding are pre-authenticated within the
 > account and need no gateway token.
+>
+> The avatars the admin generates come from OpenAI's `gpt-image-2.6-flare`, the default of
+> gates-builtins, and are paid for the same way. `avatarModel`, beside the admin's `model`,
+> picks another.
 
 ### 1. Clone the repository
 
@@ -62,14 +66,13 @@ Then configure:
 
 Then create the admin channel as a private channel and invite the bot. **Whoever can post there administers every agent.**
 
-Set the gate's three variables, and the origin its built-in agents accept, in `wrangler.jsonc`:
+Set the gate's three variables in `wrangler.jsonc`:
 
 | Variable           | What it is                                                                                   |
 | ------------------ | -------------------------------------------------------------------------------------------- |
 | `PUBLIC_ORIGIN`    | The Worker's address: `https://` and the host of `routes`, with nothing after it             |
 | `SLACK_TEAM_ID`    | The workspace's id: the `T…` in its address in a browser, after `app.slack.com/client/`      |
 | `ADMIN_CHANNEL_ID` | The admin channel's id: Slack shows it in the channel's details, at the end of the About tab |
-| `GATE_ORIGINS`     | The same value as `PUBLIC_ORIGIN`, or the built-in agents refuse every message               |
 
 ### 5. Set secrets
 
@@ -102,7 +105,7 @@ This prints a private JWK as a line for `.env`, which is where local dev reads i
 Deploy it with `wrangler deploy --secrets-file .env` or `wrangler secret put`.
 
 The built-in agents (admin and onboarding) are
-[`@dynamicagents/agents-core`](https://github.com/dynamicagents/agents-core) agents running in
+[`@dynamicagents/gates-builtins`](https://github.com/dynamicagents/gates-builtins) agents running in
 this Worker, and they sign their own replies with a second key:
 
 ```bash
@@ -151,12 +154,11 @@ Then create `.env.local`, which overrides `wrangler.jsonc` on your machine, with
 
 ```bash
 PUBLIC_ORIGIN=https://your-tunnel.example.com
-GATE_ORIGINS=https://your-tunnel.example.com
 SLACK_TEAM_ID=T0123456789
 ADMIN_CHANNEL_ID=C0123456789
 ```
 
-Keep these four out of `.env`: `wrangler deploy --secrets-file .env` uploads everything in it, and your tunnel's address would reach production.
+Keep these three out of `.env`: `wrangler deploy --secrets-file .env` uploads everything in it, and your tunnel's address would reach production.
 
 ### Option A — Built-in tunnel (quickest)
 
@@ -168,7 +170,7 @@ Keep these four out of `.env`: `wrangler deploy --secrets-file .env` uploads eve
 ⬣ Sharing via Cloudflare Tunnel: https://video-spots-novels-supplemental.trycloudflare.com/
 ```
 
-**Limitation:** the URL is random and changes every time you start a new tunnel session. Each time it changes you'll need to update `PUBLIC_ORIGIN` and `GATE_ORIGINS` in `.env.local`, and both request URLs in your Slack app settings. Fine for occasional testing; annoying for active development.
+**Limitation:** the URL is random and changes every time you start a new tunnel session. Each time it changes you'll need to update `PUBLIC_ORIGIN` in `.env.local`, and both request URLs in your Slack app settings. Fine for occasional testing; annoying for active development.
 
 ### Option B — Named tunnel with a fixed URL (recommended for longer dev)
 

@@ -26,11 +26,6 @@ export default {
      * Add to this only for a path that genuinely lives elsewhere, never to
      * silence one that has gone stale: that one is the finding.
      */
-    external: new Map([
-      [
-        "src/a2a/caller-scope.ts",
-        "agents-core's, which owns the format `callerKeyOf` splits"
-      ]
-    ])
+    external: new Map([])
   }
 };

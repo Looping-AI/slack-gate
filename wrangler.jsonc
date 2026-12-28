@@ -116,9 +116,9 @@
       "class_name": "MessageWorkflow"
     },
     {
-      "name": "slack-gate-reconcile-workflow",
-      "binding": "RECONCILE_WORKFLOW",
-      "class_name": "ReconcileWorkflow"
+      "name": "slack-gate-sync-names-workflow",
+      "binding": "SYNC_NAMES_WORKFLOW",
+      "class_name": "SyncNamesWorkflow"
     },
     {
       "name": "slack-gate-cancel-workflow",
@@ -143,10 +143,7 @@
     "SLACK_TEAM_ID": "T0ADR0P92G2",
     // #da-agents-admin. Whoever can post there administers the agents. By id, so a
     // rename in Slack changes nothing.
-    "ADMIN_CHANNEL_ID": "C0ALD9F6674",
-    // The gates the built-in tenants take tokens from: this one and no other, so
-    // it must equal `PUBLIC_ORIGIN`, or they refuse every message.
-    "GATE_ORIGINS": "https://slack.loopingai.org"
+    "ADMIN_CHANNEL_ID": "C0ALD9F6674"
   },
   "secrets": {
     "required": [

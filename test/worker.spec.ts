@@ -5,11 +5,6 @@ import {
   waitOnExecutionContext
 } from "cloudflare:test";
 import worker from "../src/server";
-import {
-  AGENTS_JWKS_PATH,
-  AGENTS_RPC_PATH,
-  builtinPublicJwk
-} from "@/agents/worker";
 
 describe("Worker routing", () => {
   it("returns 404 for GET /", async () => {
@@ -229,14 +224,14 @@ describe("Worker routing", () => {
     }
 
     it("serves the built-ins' card-signing key, not the gate's", async () => {
-      const res = await get(AGENTS_JWKS_PATH);
+      const res = await get("/agents/jwks.json");
       expect(res.status).toBe(200);
       const { keys } = (await res.json()) as {
         keys: Array<{ kid: string; d?: string }>;
       };
       expect(keys).toHaveLength(1);
       expect(keys[0].d).toBeUndefined();
-      expect(keys[0].kid).toBe(builtinPublicJwk(env).kid);
+      expect(keys[0].kid).toBe(JSON.parse(env.A2A_SIGNING_KEY).kid);
       const own = (await (await get("/.well-known/jwks.json")).json()) as {
         keys: Array<{ kid: string }>;
       };
@@ -256,7 +251,7 @@ describe("Worker routing", () => {
     });
 
     it("refuses a JSON-RPC call that carries no gate token", async () => {
-      const res = await get(AGENTS_RPC_PATH, {
+      const res = await get("/agents/a2a", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "SendMessage" })
