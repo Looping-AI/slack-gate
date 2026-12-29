@@ -8,22 +8,23 @@ framework, which is developed in [`dev-gates`](https://github.com/dynamicagents/
 ## What it stands on
 
 **The gate is not in this repository.** Routing, dispatch, callbacks, deadlines, prompts and the
-registry are `@dynamicagents/gates-core`; everything Slack is `@dynamicagents/gates-adapters/slack`.
-What is here is the entry module that installs them, this deployment's configuration, and the
-built-in agents. `ARCHITECTURE.md` says which file holds what. A change to how the gate behaves is
-made in those packages and released first: never patch around one here.
+registry are `@dynamicagents/gates-core`; everything Slack is `@dynamicagents/gates-adapters/slack`;
+the built-in agents, admin and onboarding, are `@dynamicagents/gates-builtins/slack`. What is here is
+the entry module that installs them and this deployment's configuration. `ARCHITECTURE.md` says
+which file holds what. A change to how the gate or a built-in behaves is made in those packages and
+released first: never patch around one here.
 
-It hosts its built-in agents, admin and onboarding, on `@dynamicagents/agents-core`, each running
-the `think` harness from `@dynamicagents/agents-harnesses`. gates-core still **calls them exactly as
-it calls a remote agent**, with the same token and the same push callback, only handed over
-in-process. So `@dynamicagents/g2a-protocol` stays the one coupling on the wire.
+The built-ins run on `@dynamicagents/agents-core` and the `think` harness from
+`@dynamicagents/agents-harnesses`. gates-core still **calls them exactly as it calls a remote
+agent**, with the same token and the same push callback, only handed over in-process. So
+`@dynamicagents/g2a-protocol` stays the one coupling on the wire.
 
-Hosting them ties this repository to four release trains. Its `agents` version is bounded by the
-peer ranges of agents-core and the harnesses, and its `@cloudflare/think` version by the
-harnesses', so a dependency round here follows theirs rather than running ahead of it. All four
-packages come from the registry: a git ref is only ever temporary. Think's own packages,
+Hosting them ties this repository to five release trains. Its `agents` version is bounded by the
+peer ranges of gates-builtins, agents-core and the harnesses, and its `@cloudflare/think` version by
+gates-builtins' and the harnesses', so a dependency round here follows theirs rather than running
+ahead of it. All five packages come from the registry: a git ref is only ever temporary. Think's own packages,
 `@cloudflare/think`, `@cloudflare/computer` and `just-bash`, are direct dependencies here, because
-the harnesses leave them to the agent that runs Think.
+the packages leave them to the Worker that runs Think.
 
 ## Verifying
 
@@ -114,9 +115,8 @@ Follow Cloudflare's generated-types flow (https://developers.cloudflare.com/work
 Specs here test what this repository adds. How the gate itself behaves is tested in the packages.
 
 `test/setup.ts` runs for every spec: it empties the storage and the cached signing keys before each
-case, so nothing has to be declared per file. `test/worker.ts` is the deployed Worker with the
-built-ins on a scripted model, and `test/builtins.spec.ts` runs them end to end, from a signed Slack
-event to the reply.
+case, so nothing has to be declared per file. `test/builtins.spec.ts` runs the built-ins end to end,
+from a signed Slack event to the reply, on the scripted model of gates-builtins' test kit.
 
 ## Copilot reviews a pull request once
 

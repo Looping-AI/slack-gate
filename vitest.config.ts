@@ -22,7 +22,6 @@ process.env.GATE_JWT_PRIVATE_KEY ??= JSON.stringify({
 process.env.A2A_SIGNING_KEY ??= JSON.stringify(TEST_AGENT_PRIVATE_JWK);
 
 // The gate the specs run: an address, workspace and admin channel of its own.
-// Core's edge accepts a gate token only from `GATE_ORIGINS`.
 const PUBLIC_ORIGIN = "https://gate.test";
 
 export default defineConfig({
@@ -37,38 +36,18 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
-      // The gate's own Worker plus its built-in agents on a scripted
-      // model — Workers AI has no local mode. See test/worker.ts.
-      main: "./test/worker.ts",
       remoteBindings: false,
+      // Nothing binds a session, and the pool marks only bound classes as Durable
+      // Objects unless it is told of the others.
+      additionalExports: {
+        AdminSession: "DurableObject",
+        OnboardingSession: "DurableObject"
+      },
       miniflare: {
         bindings: {
           PUBLIC_ORIGIN,
-          GATE_ORIGINS: PUBLIC_ORIGIN,
           SLACK_TEAM_ID: "T0GATETEST",
           ADMIN_CHANNEL_ID: "C0ADMINTEST"
-        },
-        // The identity bindings, pointed at the scripted classes. The real
-        // hosts reach them by these binding names, so nothing else changes.
-        //
-        // The two session bindings exist for tests only. A deployment binds
-        // no session, since a facet's storage lives under its bound parent,
-        // but the pool marks only bound classes as Durable Object classes, so
-        // without them no session is created.
-        durableObjects: {
-          AdminIdentity: { className: "TestAdminIdentity", useSQLite: true },
-          OnboardingIdentity: {
-            className: "TestOnboardingIdentity",
-            useSQLite: true
-          },
-          TEST_ADMIN_SESSION: {
-            className: "TestAdminSession",
-            useSQLite: true
-          },
-          TEST_ONBOARDING_SESSION: {
-            className: "TestOnboardingSession",
-            useSQLite: true
-          }
         }
       }
     })

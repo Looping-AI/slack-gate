@@ -1,18 +1,18 @@
 import { env } from "cloudflare:workers";
 import { slackAdapter } from "@dynamicagents/gates-adapters/slack";
+import { slackBuiltins } from "@dynamicagents/gates-builtins/slack";
 import { createGate } from "@dynamicagents/gates-core/worker";
-import { builtins } from "@/builtins";
-import { GATE_POLICY } from "@/config";
+import { BUILTINS, GATE_POLICY } from "@/config";
 
 /**
- * The gate: gates-core, on Slack, with this Worker's own built-in agents.
+ * The gate: gates-core, on Slack, with the built-in agents of gates-builtins.
  *
  * Installed at the top level because every Workflow and Durable Object loads this
  * module too, and core reads what is installed here from inside them.
  */
 const gate = createGate<Env>({
   adapter: slackAdapter({ teamId: env.SLACK_TEAM_ID }),
-  builtins,
+  builtins: slackBuiltins(BUILTINS),
   options: {
     publicOrigin: env.PUBLIC_ORIGIN,
     adminChannelId: env.ADMIN_CHANNEL_ID,
@@ -27,21 +27,22 @@ export {
   GateRegistry,
   MessageWorkflow
 } from "@dynamicagents/gates-core/worker";
-export { ReconcileWorkflow } from "@dynamicagents/gates-adapters/slack";
+export { SyncNamesWorkflow } from "@dynamicagents/gates-adapters/slack";
 
 // The built-in agents. Per tenant: the task host that owns its A2A tasks, the
 // identity that runs each task's job, and the session each A2A context runs in,
-// which is exported under its own name though nothing binds it (see
-// `src/agents/worker.ts`). Core's one-step workflow runs every tenant's tasks.
-export { AdminHost } from "@/agents/admin/host";
-export { AdminIdentity, AdminSession } from "@/agents/admin/agent";
-export { OnboardingHost } from "@/agents/onboarding/host";
+// which is exported though nothing binds it, since it lives inside its identity.
+// Core's one-step workflow runs every tenant's tasks.
 export {
+  AdminHost,
+  AdminIdentity,
+  AdminSession,
+  AvatarStore,
+  OnboardingHost,
   OnboardingIdentity,
   OnboardingSession
-} from "@/agents/onboarding/agent";
+} from "@dynamicagents/gates-builtins/slack";
 export { OneStepWorkflow } from "@dynamicagents/agents-core/workflow";
-export { AvatarStore } from "@/agents/avatar-store";
 
 export default {
   fetch: gate.fetch,
